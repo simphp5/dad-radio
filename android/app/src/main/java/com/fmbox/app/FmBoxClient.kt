@@ -56,6 +56,24 @@ fun brokerUri(host: String, port: Int, tls: Boolean): String = when {
     else -> "tcp://$host:$port"
 }
 
+/**
+ * Some brokers publish an IPv6 address that refuses connections (broker.hivemq.com did on Dec 22),
+ * and Android tries IPv6 first. So list the broker's IPv4 addresses after the name; Paho tries each in turn.
+ * TLS still checks the certificate against the real broker name.
+ */
+fun addIpv4Fallback(opts: org.eclipse.paho.client.mqttv3.MqttConnectOptions, uri: String) {
+    val u = runCatching { java.net.URI(uri) }.getOrNull() ?: return
+    val host = u.host ?: return
+    val v4 = runCatching { java.net.InetAddress.getAllByName(host).filterIsInstance<java.net.Inet4Address>() }
+        .getOrDefault(emptyList())
+    opts.serverURIs = (listOf(uri) + v4.map { uri.replaceFirst("://$host", "://" + it.hostAddress) }).distinct().toTypedArray()
+    if (u.scheme == "ssl" || u.scheme == "wss") {
+        val check = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier()
+        opts.isHttpsHostnameVerificationEnabled = false
+        opts.sslHostnameVerifier = javax.net.ssl.HostnameVerifier { _, session -> check.verify(host, session) }
+    }
+}
+
 const val CATALOG_URL = "https://raw.githubusercontent.com/codito/akashvani/master/stations.json"
 
 /** Downloads the full Akashvani list and returns state -> station names. */
@@ -87,7 +105,8 @@ class FmBoxClient {
     suspend fun connect(s: Settings) = withContext(Dispatchers.IO) {
         runCatching { client?.disconnect() }
         base = "fmbox/${s.deviceId}"
-        val c = MqttClient(brokerUri(s.host, s.port, tls = true), "app-" + System.currentTimeMillis(), MemoryPersistence())
+        val uri = brokerUri(s.host, s.port, tls = true)
+        val c = MqttClient(uri, "app-" + System.currentTimeMillis(), MemoryPersistence())
         c.setCallback(object : MqttCallbackExtended {
             override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                 _connected.value = true
@@ -102,6 +121,7 @@ class FmBoxClient {
             isAutomaticReconnect = true
             isCleanSession = true
             connectionTimeout = 15
+            addIpv4Fallback(this, uri)
         })
         client = c
     }

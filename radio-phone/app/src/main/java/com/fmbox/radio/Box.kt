@@ -417,6 +417,10 @@ class Box(private val ctx: Context) {
 
     private fun startMqtt() {
         if (cfg.mqttHost.isBlank()) { Log.i(TAG, "no MQTT broker set: son's app control off"); return }
+        Thread { connectMqtt() }.start()        // name lookup must not run on the main thread
+    }
+
+    private fun connectMqtt() {
         val h = cfg.mqttHost; val p = cfg.mqttPort
         val uri = when {                       // same rules as the son's app
             "://" in h -> h
@@ -444,6 +448,7 @@ class Box(private val ctx: Context) {
             isAutomaticReconnect = true; isCleanSession = true; keepAliveInterval = 60; connectionTimeout = 15
             if (cfg.mqttUser.isNotEmpty()) { userName = cfg.mqttUser; password = cfg.mqttPass.toCharArray() }
             setWill("$topic/status", JSONObject().put("online", false).toString().toByteArray(), 1, true)
+            addIpv4Fallback(this, uri)
         }
         val listener = object : org.eclipse.paho.client.mqttv3.IMqttActionListener {
             override fun onSuccess(t: org.eclipse.paho.client.mqttv3.IMqttToken?) { mqttError = null }
@@ -476,5 +481,23 @@ class Box(private val ctx: Context) {
     companion object {
         private const val TAG = "box"
         const val CATALOG_URL = "https://raw.githubusercontent.com/codito/akashvani/master/stations.json"
+    }
+}
+
+/**
+ * Some brokers publish an IPv6 address that refuses connections (broker.hivemq.com did on Dec 22),
+ * and Android tries IPv6 first. So list the broker's IPv4 addresses after the name; Paho tries each in turn.
+ * TLS still checks the certificate against the real broker name.
+ */
+private fun addIpv4Fallback(opts: org.eclipse.paho.client.mqttv3.MqttConnectOptions, uri: String) {
+    val u = runCatching { java.net.URI(uri) }.getOrNull() ?: return
+    val host = u.host ?: return
+    val v4 = runCatching { java.net.InetAddress.getAllByName(host).filterIsInstance<java.net.Inet4Address>() }
+        .getOrDefault(emptyList())
+    opts.serverURIs = (listOf(uri) + v4.map { uri.replaceFirst("://$host", "://" + it.hostAddress) }).distinct().toTypedArray()
+    if (u.scheme == "ssl" || u.scheme == "wss") {
+        val check = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier()
+        opts.isHttpsHostnameVerificationEnabled = false
+        opts.sslHostnameVerifier = javax.net.ssl.HostnameVerifier { _, session -> check.verify(host, session) }
     }
 }
