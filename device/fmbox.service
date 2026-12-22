@@ -1,0 +1,16 @@
+[Unit]
+Description=FM Box internet radio
+After=network-online.target bluetooth.service bluealsa.service
+Wants=network-online.target
+
+[Service]
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+User=fmbox
+Group=fmbox
+SupplementaryGroups=audio bluetooth input gpio
+ExecStart=/opt/fmbox/venv/bin/python /opt/fmbox/fmbox.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

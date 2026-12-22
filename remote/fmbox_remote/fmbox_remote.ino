@@ -1,0 +1,145 @@
+/*
+  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 7 buttons + small LiPo)
+
+  - 7 buttons, each between a pin and GND (internal pull-ups).
+  - Hold YOUTUBE or TV: the built-in microphone records and streams the voice to the box over Bluetooth LE.
+  - After 5 minutes without a press it deep-sleeps; any button wakes it (first press is sent after reconnect).
+
+  Arduino IDE: board "XIAO_ESP32S3", esp32 core by Espressif 3.x, Tools > PSRAM: "OPI PSRAM".
+
+  BLE protocol (the box's remote_ble.py is the other side):
+    Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
+    Buttons  6e400002-...  notify 2 bytes [event, button]
+             event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s)
+             button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power
+    Audio    6e400003-...  notify mu-law bytes, 16 kHz mono, only between hold start and hold end
+*/
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLE2902.h>
+#include <ESP_I2S.h>
+#include "driver/rtc_io.h"
+
+#define SVC_UUID   "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define BTN_UUID   "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+#define AUDIO_UUID "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+
+// XIAO pins D0..D5 and D8 (all can wake from deep sleep)
+const int PINS[7] = {1, 2, 3, 4, 5, 6, 7};   // prev, next, youtube, tv, vol-, vol+, power
+enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR };
+enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
+
+const uint32_t HOLD_MS = 400, LONG_MS = 5000, REPEAT_MS = 300, SLEEP_AFTER_MS = 5UL * 60 * 1000;
+
+I2SClass i2s;
+BLECharacteristic *btnChar, *audioChar;
+volatile bool connected = false;
+uint32_t lastActivity = 0;
+
+struct Btn { bool down; uint32_t since; bool holdSent; uint32_t lastRepeat; } btn[7];
+
+// queue events pressed before BLE is connected (e.g. the press that woke the remote)
+uint8_t pending[16][2]; int pendingN = 0;
+
+class ServerCB : public BLEServerCallbacks {
+  void onConnect(BLEServer *s) { connected = true; }
+  void onDisconnect(BLEServer *s) { connected = false; BLEDevice::startAdvertising(); }
+};
+
+void sendEvent(uint8_t ev, uint8_t b) {
+  uint8_t msg[2] = {ev, b};
+  if (connected) { btnChar->setValue(msg, 2); btnChar->notify(); }
+  else if (pendingN < 16) { pending[pendingN][0] = ev; pending[pendingN][1] = b; pendingN++; }
+}
+
+uint8_t muLaw(int16_t s) {           // G.711 mu-law encoder
+  const int BIAS = 0x84, CLIP = 32635;
+  int sign = (s >> 8) & 0x80;
+  if (sign) s = -s;
+  if (s > CLIP) s = CLIP;
+  s += BIAS;
+  int exp = 7;
+  for (int mask = 0x4000; (s & mask) == 0 && exp > 0; exp--, mask >>= 1) {}
+  int mant = (s >> (exp + 3)) & 0x0F;
+  return ~(sign | (exp << 4) | mant);
+}
+
+bool recording() { return btn[B_YT].holdSent && btn[B_YT].down || btn[B_TV].holdSent && btn[B_TV].down; }
+
+void streamAudio() {
+  static int16_t pcm[240];
+  static uint8_t out[240];
+  size_t got = i2s.readBytes((char *)pcm, sizeof(pcm)) / 2;
+  if (!connected || got == 0) return;
+  for (size_t i = 0; i < got; i++) out[i] = muLaw(pcm[i] * 4);   // *4 = mic gain
+  audioChar->setValue(out, got);
+  audioChar->notify();
+}
+
+void goToSleep() {
+  uint64_t mask = 0;
+  for (int i = 0; i < 7; i++) {
+    mask |= 1ULL << PINS[i];
+    rtc_gpio_pullup_en((gpio_num_t)PINS[i]);
+    rtc_gpio_pulldown_dis((gpio_num_t)PINS[i]);
+  }
+  esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW);
+  esp_deep_sleep_start();
+}
+
+void setup() {
+  for (int i = 0; i < 7; i++) pinMode(PINS[i], INPUT_PULLUP);
+
+  i2s.setPinsPdmRx(42, 41);                                   // Sense board PDM mic
+  i2s.begin(I2S_MODE_PDM_RX, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+
+  BLEDevice::init("FMBox-Remote");
+  BLEDevice::setMTU(247);
+  BLEServer *server = BLEDevice::createServer();
+  server->setCallbacks(new ServerCB());
+  BLEService *svc = server->createService(SVC_UUID);
+  btnChar = svc->createCharacteristic(BTN_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+  btnChar->addDescriptor(new BLE2902());
+  audioChar = svc->createCharacteristic(AUDIO_UUID, BLECharacteristic::PROPERTY_NOTIFY);
+  audioChar->addDescriptor(new BLE2902());
+  svc->start();
+  BLEAdvertising *adv = BLEDevice::getAdvertising();
+  adv->addServiceUUID(SVC_UUID);
+  BLEDevice::startAdvertising();
+  lastActivity = millis();
+}
+
+void loop() {
+  uint32_t now = millis();
+  for (int i = 0; i < 7; i++) {
+    bool d = digitalRead(PINS[i]) == LOW;
+    Btn &b = btn[i];
+    if (d && !b.down) {                                       // pressed
+      b.down = true; b.since = now; b.holdSent = false; b.lastRepeat = now;
+      lastActivity = now;
+      if (i == B_VDN || i == B_VUP) sendEvent(EV_TAP, i);      // volume acts at once
+    } else if (d && b.down) {                                 // still held
+      uint32_t held = now - b.since;
+      if ((i == B_YT || i == B_TV) && !b.holdSent && held >= HOLD_MS) { b.holdSent = true; sendEvent(EV_HOLD_START, i); }
+      if (i == B_PWR && !b.holdSent && held >= LONG_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
+      if ((i == B_VDN || i == B_VUP) && held >= HOLD_MS && now - b.lastRepeat >= REPEAT_MS) { b.lastRepeat = now; sendEvent(EV_TAP, i); }
+      lastActivity = now;
+    } else if (!d && b.down) {                                // released
+      b.down = false;
+      if (b.holdSent && (i == B_YT || i == B_TV)) sendEvent(EV_HOLD_END, i);
+      else if (!b.holdSent && i != B_VDN && i != B_VUP) sendEvent(EV_TAP, i);
+      b.holdSent = false;
+    }
+  }
+
+  if (connected && pendingN) {                                // flush presses made while connecting
+    delay(300);
+    for (int k = 0; k < pendingN; k++) sendEvent(pending[k][0], pending[k][1]);
+    pendingN = 0;
+  }
+
+  if (recording()) streamAudio();
+  else delay(10);
+
+  if (now - lastActivity > SLEEP_AFTER_MS) goToSleep();
+}

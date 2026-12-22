@@ -1,0 +1,39 @@
+{
+  "device_id": "fmbox-CHANGE-ME-7f3k",
+  "announce": true,
+  "speech": {
+    "google_key": "",
+    "voice": "ta-IN-Wavenet-A",
+    "mic_device": "default"
+  },
+  "buttons": {
+    "talk": 5,
+    "prev": 6,
+    "next": 13,
+    "vol_down": 19,
+    "vol_up": 26,
+    "mode": 21,
+    "power": 20
+  },
+  "catalog_url": "https://raw.githubusercontent.com/codito/akashvani/master/stations.json",
+  "network": {
+    "prefer": "4g",
+    "hotspot_password": "fmbox1234",
+    "check_url": "http://connectivitycheck.gstatic.com/generate_204"
+  },
+  "mqtt": {
+    "host": "YOUR-ID.ala.asia-southeast1.emqxsl.com",
+    "port": 8883,
+    "tls": true,
+    "username": "fmbox",
+    "password": "CHANGE-ME"
+  },
+  "ir_keys": {
+    "0x45": "power",
+    "0x47": "mute",
+    "0x40": "next",
+    "0x44": "prev",
+    "0x46": "vol_up",
+    "0x15": "vol_down"
+  }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Dad\'s radio</string>
+    <string name="keypad_name">Dad\'s radio keypad</string>
+    <string name="keypad_desc">Lets the number keypad control Dad\'s radio, even with the screen off. It only reads the keypad\'s number keys.</string>
+</resources>

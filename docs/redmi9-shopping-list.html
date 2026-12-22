@@ -1,0 +1,75 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page{size:A5;margin:9mm}
+body{font-family:'Inter','Noto Sans Tamil',sans-serif;font-size:10.5pt;color:#222;line-height:1.35}
+h1{font-size:17pt;margin:0 0 4px}h2{font-size:13pt;margin:14px 0 6px;border-bottom:2px solid #1d7a3a;padding-bottom:2px;color:#1d7a3a;break-after:avoid}
+table{width:100%;border-collapse:collapse;margin:4px 0 8px}td,th{border:1px solid #bbb;padding:4px 5px;vertical-align:top}tr{break-inside:avoid}
+th{background:#e8f7ee;text-align:left}td.p{white-space:nowrap;text-align:right}
+.n{color:#555;font-size:9.5pt}.box{background:#fff8e1;border:1px solid #f0c040;padding:6px 8px;border-radius:6px;margin:6px 0}
+img{width:100%;border:1px solid #ddd;margin:4px 0}.pb{page-break-before:always}
+ul,ol{margin:4px 0 6px 18px;padding:0}li{margin:2px 0}.tot td{font-weight:bold;background:#f3f3f3}
+</style></head><body>
+<h1>Dad's radio on the Redmi 9 – shopping list</h1>
+<div class="n">20 Dec 2026 • The old Redmi 9 replaces the Raspberry Pi box • Prices are rough (₹)</div>
+<div class="box">The phone already has 4G (Jio SIM), Wi-Fi, Bluetooth and a battery. You only need <b>two small boards</b>: Dad's <b>hand remote</b> (buttons + mic) and a <b>charger switch</b> that keeps the battery between 30% and 80%.</div>
+
+<h2>1. Hand remote (Dad holds this)</h2>
+<table><tr><th>Part and spec to ask for</th><th>₹</th></tr>
+<tr><td><b>Seeed Studio XIAO ESP32S3 Sense</b><br><span class="n">Must be the "Sense" version (it has the mic board). Comes with a small antenna.</span></td><td class="p">1,490</td></tr>
+<tr><td><b>3.7 V LiPo battery, 400–500 mAh</b>, small flat cell (e.g. 502535 or 602030), with wires</td><td class="p">200</td></tr>
+<tr><td><b>7 tactile push switches 12 × 12 mm</b> with round caps (big and easy to feel)</td><td class="p">100</td></tr>
+<tr><td><b>Dotted PCB (perfboard)</b> 5 × 7 cm + thin hook-up wire (28–30 AWG)</td><td class="p">60</td></tr>
+<tr><td><b>Small handheld plastic case</b>, about 120 × 45 × 20 mm</td><td class="p">150–300</td></tr>
+<tr><td><b>Stick-on rubber bumps</b> (bumpons): 1 near YouTube, 2 near TV</td><td class="p">50</td></tr>
+<tr class="tot"><td>Remote total</td><td class="p">about 2,100</td></tr></table>
+
+<h2>2. Charger switch (sits by the socket)</h2>
+<table><tr><th>Part and spec to ask for</th><th>₹</th></tr>
+<tr><td><b>ESP32-C3 SuperMini</b> board (USB-C, Bluetooth LE)</td><td class="p">250–350</td></tr>
+<tr><td><b>1-channel 5 V relay module</b> with optocoupler, "works with 3.3 V signal" (high/low trigger jumper is a plus)</td><td class="p">80</td></tr>
+<tr><td><b>USB Type-C female breakout board, 6-pin</b> (with 5.1 kΩ resistors, "power input") – IN</td><td class="p">40</td></tr>
+<tr><td><b>USB-A female breakout board</b> (4 pins: VBUS, D–, D+, GND) – OUT to the phone's cable</td><td class="p">30</td></tr>
+<tr><td><b>USB-C cable</b> for the charger (if you don't have one) and a <b>5 V 2 A phone charger</b></td><td class="p">0–300</td></tr>
+<tr><td><b>Small plastic box</b> about 70 × 50 × 25 mm, double-sided tape</td><td class="p">80</td></tr>
+<tr><td><b>Thin wire</b> (red, black, yellow) and <b>heat-shrink tube</b> 2–5 mm</td><td class="p">60</td></tr>
+<tr class="tot"><td>Charger switch total</td><td class="p">about 650</td></tr></table>
+
+<h2>3. Optional</h2>
+<table><tr><th>Item</th><th>₹</th></tr>
+<tr><td><b>Bluetooth number keypad</b> (only if Dad sits near the phone; its voice uses the phone's mic). A wired keypad won't work: the phone's only port is used for charging.</td><td class="p">700–1,000</td></tr>
+<tr><td>Phone stand or wall holder near the socket</td><td class="p">150</td></tr></table>
+
+<h2>4. Tools</h2>
+<p>Soldering iron 25–40 W with fine tip, solder wire 0.8 mm, flux, wire stripper, multimeter, hot glue gun, small screwdriver set, USB-C data cable (to load code into the boards from your laptop).</p>
+<table><tr class="tot"><td>Total (remote + charger switch)</td><td class="p">about ₹2,750</td></tr></table>
+<div class="n">Not needed any more: Raspberry Pi, 27 W adapter, cooler, 4G dongle, USB mic, microSD, arcade buttons, big box. If you already bought them, tell me and we'll decide what to do with them.</div>
+
+<h2 class="pb">5. Charger switch wiring</h2>
+<img src="6-charger-switch-wiring.png">
+<ol>
+<li>No cable cutting: power comes IN through the USB-C board and goes OUT through the USB-A board.</li>
+<li><b>5 V:</b> USB-C VBUS → relay <b>COM</b>. Relay <b>NC</b> → USB-A VBUS.</li>
+<li>Also from USB-C VBUS: thin red wires to ESP32-C3 <b>5V</b> and relay <b>VCC</b>.</li>
+<li><b>GND:</b> join USB-C GND, USB-A GND, ESP32-C3 GND and relay GND.</li>
+<li>ESP32-C3 <b>GPIO 3</b> → relay <b>IN</b>.</li>
+<li><b>Important:</b> on the USB-A board, join <b>D–</b> and <b>D+</b> with a small wire. This tells the phone it is on a wall charger, so it charges fast (otherwise only slowly).</li>
+<li>Put it all in the small box. Charger → USB-C cable → box. Phone's own micro-USB cable → USB-A socket on the box.</li>
+</ol>
+<div class="box"><b>Check before connecting the phone:</b> with the multimeter, USB-C VBUS to USB-A VBUS should beep (closed) when the board is off. If the phone does not charge when the relay is OFF, swap NC and NO.</div>
+
+<h2 class="pb">6. Hand remote wiring</h2>
+<img src="remote-only.png" style="width:70%;display:block;margin:auto">
+<table><tr><th>Button</th><th>XIAO pin</th></tr>
+<tr><td>FM ◀ previous</td><td>D0</td></tr><tr><td>FM ▶ next</td><td>D1</td></tr><tr><td>YOUTUBE (hold and speak)</td><td>D2</td></tr><tr><td>TV (hold and speak)</td><td>D3</td></tr>
+<tr><td>Volume –</td><td>D4</td></tr><tr><td>Volume +</td><td>D5</td></tr><tr><td>POWER</td><td>D8</td></tr>
+<tr><td>Other leg of every switch</td><td>GND (join all together)</td></tr>
+<tr><td>Battery red / black</td><td>BAT+ / BAT– pads under the board</td></tr></table>
+<div class="n">Use diagonal legs of each 4-leg tactile switch (one leg to the pin, the opposite corner to GND). Keep the mic hole (on the small Sense board) facing a hole in the case top.</div>
+
+<h2>7. Loading the code</h2>
+<ul>
+<li>Arduino IDE → Boards Manager → install "esp32 by Espressif" (3.x).</li>
+<li>Remote: board <b>XIAO_ESP32S3</b>, PSRAM "OPI PSRAM", open <code>remote/fmbox_remote/fmbox_remote.ino</code>, Upload.</li>
+<li>Charger switch: board <b>ESP32C3 Dev Module</b>, "USB CDC On Boot: Enabled", open <code>charger/fmbox_charger/fmbox_charger.ino</code>, Upload.</li>
+<li>Phone app: install the APK, then follow <code>radio-phone/README.md</code> (screen lock None, Tamil voice, pair Dad's Bluetooth player, allow permissions, Autostart ON).</li>
+</ul>
+</body></html>
