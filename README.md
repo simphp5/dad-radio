@@ -12,16 +12,17 @@ Everything the box does is spoken in Tamil, so no screen is needed. The son mana
 ## Buttons (30 mm arcade buttons; one leg to the GPIO pin, other leg to any GND pin)
 | Button | GPIO | Tap | Hold and speak |
 | --- | --- | --- | --- |
-| PREV | 6 | Previous FM station (from TV/YouTube: back to FM) | |
-| NEXT | 13 | Next FM station (from TV/YouTube: back to FM) | |
-| YOUTUBE | 5 | Next song (or replay last search) | Search YouTube: "இளையராஜா பாடல்கள்" |
-| TV | 21 | Next TV channel | Say a channel: "சன் நியூஸ்", "தந்தி டிவி" |
+| PREV | 6 | Previous station / TV channel / YouTube video (whatever is playing) | |
+| NEXT | 13 | Next station / TV channel / YouTube video (whatever is playing) | |
+| YOUTUBE | 5 | Switch to YouTube (last search); tap again = back to FM | Search YouTube: "இளையராஜா பாடல்கள்" |
+| TV | 21 | Switch to TV; tap again = back to FM | Say a channel: "சன் நியூஸ்", "தந்தி டிவி" |
 | VOL - | 19 | Quieter (hold = keep going) | |
 | VOL + | 26 | Louder (hold = keep going) | |
 | POWER | 20 | On / off | Hold 5 s = safe shutdown |
 
 Spoken commands that work on YouTube or TV button: "சத்தம் கூட்டு / குறை", "மணி என்ன" (time),
 "என்ன ஓடுது" (what is playing), "நிறுத்து" (stop), "அடுத்த பாட்டு" (next).
+YouTube and TV searches are Tamil only, unless Dad names another language ("ஆங்கில பாடல்கள்", "Hindi songs").
 Tip: put a different shape or bump on each button top (or a rubber dot) so they can be told apart by touch.
 
 ## Tamil voice (speech.google_key in config)

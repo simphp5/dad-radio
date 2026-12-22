@@ -26,9 +26,9 @@ so the Redmi 11 can be next to it or in another town.
 ## What to try
 | On the Redmi 11 | The Redmi 9 should |
 |---|---|
-| Tap FM ▶ / ◀ | say the station name in Tamil and play it |
-| Tap TV | say தொலைக்காட்சி and play Sun News |
-| Hold YouTube, say "இளையராஜா பாடல்கள்", let go | say தேடுகிறேன், then play songs. Tap YouTube again = next song |
+| Tap Next ▶ / ◀ Prev | say the station name in Tamil and play it |
+| Tap TV | say தொலைக்காட்சி and play Sun News. ▶ / ◀ = next / previous channel |
+| Hold YouTube, say "இளையராஜா பாடல்கள்", let go | say தேடுகிறேன், then play songs. Tap ▶ / ◀ = next / previous video. Tap YouTube again = back to FM |
 | Hold TV, say "புதிய தலைமுறை" | find the live channel and play it |
 | Hold YouTube, say "சத்தத்தை கூட்டு" | turn the volume up |
 | Tap What's on? | say what is playing and the time |

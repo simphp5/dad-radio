@@ -7,6 +7,24 @@ import java.util.Calendar
  * Same rules as the Raspberry Pi version (device/tamil.py), so both behave the same.
  */
 object Tamil {
+    // ---- YouTube / TV results are Tamil only, unless Dad names another language
+    private val TAMIL_WORDS = listOf("tamil", "தமிழ்")
+    private val OTHER_LANGS = listOf("english", "hindi", "telugu", "malayalam", "kannada", "bengali", "marathi", "urdu", "sanskrit",
+        "ஆங்கில", "இங்கிலீஷ்", "இங்கிலிஷ்", "ஹிந்தி", "இந்தி", "தெலுங்கு", "மலையாள", "கன்னட", "பெங்காலி", "மராத்தி", "உருது", "சமஸ்கிருத")
+
+    private fun hasOtherLanguage(q: String) = q.lowercase().let { l -> OTHER_LANGS.any { it in l } }
+    private fun isTamil(text: String) = text.lowercase().let { l -> TAMIL_WORDS.any { it in l } } || text.any { it in '\u0B80'..'\u0BFF' }
+
+    /** Adds "tamil" to a search unless it already says Tamil or names another language. */
+    fun tamilQuery(q: String): String = if (hasOtherLanguage(q) || TAMIL_WORDS.any { it in q.lowercase() }) q else "$q tamil"
+
+    /** Keeps Tamil results (Tamil script or "tamil" in the title); falls back to all if too few. */
+    fun tamilFirst(query: String, results: List<YtItem>): List<YtItem> {
+        if (hasOtherLanguage(query)) return results.take(8)
+        val tamil = results.filter { isTamil(it.title) }
+        return (if (tamil.size >= 3) tamil else tamil + results.filterNot { isTamil(it.title) }).take(8)
+    }
+
     val SAY = mapOf(
         "hello" to "வணக்கம். வானொலிக்கு அடுத்து, முந்தைய பொத்தான்கள். யூடியூப் அல்லது டிவிக்கு, அந்த பொத்தானை அழுத்திக்கொண்டே பேசுங்கள்.",
         "hold_to_speak" to "யூடியூப் பொத்தானை அழுத்திக்கொண்டே, என்ன வேண்டும் என்று சொல்லுங்கள்.",

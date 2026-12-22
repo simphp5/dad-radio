@@ -224,7 +224,7 @@ class Box(private val ctx: Context) {
     private fun youtube(query: String) {
         say(Tamil.SAY.getValue("searching") + ". " + query, resume = false)
         scope.launch {
-            val results = withContext(Dispatchers.IO) { Media.search(query) }
+            val results = withContext(Dispatchers.IO) { Tamil.tamilFirst(query, Media.search(Tamil.tamilQuery(query), 12)) }
             if (results.isEmpty()) return@launch say(Tamil.SAY.getValue("not_found"), resume = false)
             state.ytResults = results.toMutableList()
             state.ytQuery = query
@@ -243,15 +243,18 @@ class Box(private val ctx: Context) {
                 s.power = if (arg is Boolean) arg else !s.power
                 if (s.power) tune() else { tuneGen++; player.stop(); loaded = false; say(Tamil.SAY.getValue("off"), resume = false) }
             }
-            "next", "prev" -> if (!s.power || s.mode != "fm") setMode("fm", prefix = Tamil.SAY.getValue("fm"))
+            // Prev/Next follow what is playing: FM stations, TV channels or YouTube videos
+            "next", "prev" -> if (!s.power) setMode("fm", prefix = Tamil.SAY.getValue("fm"))
                               else step(if (action == "next") 1 else -1)
             "skip", "back" -> step(if (action == "skip") 1 else -1)
+            // YouTube / TV buttons: tap to switch to it; tap again to go back to FM
             "youtube_tap" -> when {
-                s.mode == "yt" && s.power -> step(1)
+                s.mode == "yt" && s.power -> setMode("fm", prefix = Tamil.SAY.getValue("fm"))
                 s.ytResults.isNotEmpty() -> setMode("yt", prefix = Tamil.SAY.getValue("yt"))
                 else -> say(Tamil.SAY.getValue("hold_to_speak"))
             }
-            "tv_tap" -> if (s.mode == "tv" && s.power) step(1) else setMode("tv", prefix = Tamil.SAY.getValue("tv"))
+            "tv_tap" -> if (s.mode == "tv" && s.power) setMode("fm", prefix = Tamil.SAY.getValue("fm"))
+                        else setMode("tv", prefix = Tamil.SAY.getValue("tv"))
             "play" -> { val o = arg as? JSONObject; setMode(o?.optString("mode", s.mode) ?: s.mode, o?.optInt("index", 0) ?: 0) }
             "vol_up" -> { s.volume = minOf(100, s.volume + 5); s.muted = false; applyVolume(); if (s.volume == 100) say(Tamil.SAY.getValue("vol_max")) }
             "vol_down" -> { s.volume = maxOf(5, s.volume - 5); applyVolume() }
@@ -333,7 +336,7 @@ class Box(private val ctx: Context) {
         if (context == "tv" && act is Tamil.Act.Yt) {       // TV button, channel not in the list: find it live on YouTube
             say(Tamil.SAY.getValue("searching") + ". " + text, resume = false)
             scope.launch {
-                val live = withContext(Dispatchers.IO) { Media.findLive(text) }
+                val live = withContext(Dispatchers.IO) { Media.findLive(Tamil.tamilQuery(text)) }
                     ?: return@launch say(Tamil.SAY.getValue("not_found"))
                 state.ytResults = mutableListOf(live)
                 setMode("yt", 0); save()

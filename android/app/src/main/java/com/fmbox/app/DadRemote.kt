@@ -79,8 +79,8 @@ fun DadRemoteScreen(box: FmBoxClient, ctx: Context, run: (suspend () -> Unit) ->
         )
         if (lastHeard.isNotEmpty()) Text("Heard: $lastHeard", fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigKey("◀ FM", Color(0xFF1F5FBF), Modifier.weight(1f)) { run { box.command("prev") } }
-            BigKey("FM ▶", Color(0xFF1F5FBF), Modifier.weight(1f)) { run { box.command("next") } }
+            BigKey("◀ Prev", Color(0xFF1F5FBF), Modifier.weight(1f)) { run { box.command("prev") } }
+            BigKey("Next ▶", Color(0xFF1F5FBF), Modifier.weight(1f)) { run { box.command("next") } }
         }
         Row(Modifier.fillMaxWidth().weight(1.3f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HoldKey("YouTube\nhold & speak", Color(0xFFE02020), Modifier.weight(1f),
