@@ -42,6 +42,20 @@ data class WifiNet(val ssid: String, val signal: Int, val secure: Boolean)
 
 data class BtDevice(val mac: String, val name: String)
 
+/**
+ * Broker address from host + port. A full address (with "://") is used as it is.
+ * 1883 = plain MQTT, 8883 = MQTT over TLS, 8000/8083 = WebSocket, 8884/8084/443 = secure WebSocket
+ * (WebSocket often gets through mobile networks that block 1883/8883).
+ */
+fun brokerUri(host: String, port: Int, tls: Boolean): String = when {
+    "://" in host -> host
+    port == 1883 -> "tcp://$host:$port"
+    port == 8000 || port == 8083 -> "ws://$host:$port/mqtt"
+    port == 8884 || port == 8084 || port == 443 -> "wss://$host:$port/mqtt"
+    tls -> "ssl://$host:$port"
+    else -> "tcp://$host:$port"
+}
+
 const val CATALOG_URL = "https://raw.githubusercontent.com/codito/akashvani/master/stations.json"
 
 /** Downloads the full Akashvani list and returns state -> station names. */
@@ -73,7 +87,7 @@ class FmBoxClient {
     suspend fun connect(s: Settings) = withContext(Dispatchers.IO) {
         runCatching { client?.disconnect() }
         base = "fmbox/${s.deviceId}"
-        val c = MqttClient("ssl://${s.host}:${s.port}", "app-" + System.currentTimeMillis(), MemoryPersistence())
+        val c = MqttClient(brokerUri(s.host, s.port, tls = true), "app-" + System.currentTimeMillis(), MemoryPersistence())
         c.setCallback(object : MqttCallbackExtended {
             override fun connectComplete(reconnect: Boolean, serverURI: String?) {
                 _connected.value = true
@@ -87,6 +101,7 @@ class FmBoxClient {
             if (s.user.isNotEmpty()) { userName = s.user; password = s.pass.toCharArray() }
             isAutomaticReconnect = true
             isCleanSession = true
+            connectionTimeout = 15
         })
         client = c
     }

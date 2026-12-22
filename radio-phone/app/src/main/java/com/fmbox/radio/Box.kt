@@ -68,6 +68,8 @@ class Box(private val ctx: Context) {
     val remote = HandRemote(ctx, this)
     val charger = Charger(ctx, { cfg }, { publishStatus() }, { msg -> alert(msg) })
     private var mqtt: MqttAsyncClient? = null
+    @Volatile var mqttError: String? = null      // shown on the setup screen
+    val mqttConnected get() = mqtt?.isConnected == true
     private val topic get() = "fmbox/${cfg.deviceId}"
 
     // ------------------------------------------------------------ start / stop
@@ -415,14 +417,23 @@ class Box(private val ctx: Context) {
 
     private fun startMqtt() {
         if (cfg.mqttHost.isBlank()) { Log.i(TAG, "no MQTT broker set: son's app control off"); return }
-        val uri = (if (cfg.mqttTls) "ssl://" else "tcp://") + cfg.mqttHost + ":" + cfg.mqttPort
+        val h = cfg.mqttHost; val p = cfg.mqttPort
+        val uri = when {                       // same rules as the son's app
+            "://" in h -> h
+            p == 1883 -> "tcp://$h:$p"
+            p == 8000 || p == 8083 -> "ws://$h:$p/mqtt"
+            p == 8884 || p == 8084 || p == 443 -> "wss://$h:$p/mqtt"
+            cfg.mqttTls -> "ssl://$h:$p"
+            else -> "tcp://$h:$p"
+        }
         val c = MqttAsyncClient(uri, cfg.deviceId + "-phone", MemoryPersistence())
         c.setCallback(object : MqttCallbackExtended {
             override fun connectComplete(reconnect: Boolean, serverURI: String?) {
+                mqttError = null
                 runCatching { c.subscribe("$topic/cmd", 1) }
                 main.post { publishStatus(); publishLists() }
             }
-            override fun connectionLost(cause: Throwable?) {}
+            override fun connectionLost(cause: Throwable?) { mqttError = "lost: $cause" }
             override fun deliveryComplete(token: IMqttDeliveryToken?) {}
             override fun messageArrived(t: String, msg: MqttMessage) {
                 val data = runCatching { JSONObject(String(msg.payload)) }.getOrNull() ?: return
@@ -430,11 +441,19 @@ class Box(private val ctx: Context) {
             }
         })
         val opts = MqttConnectOptions().apply {
-            isAutomaticReconnect = true; isCleanSession = true; keepAliveInterval = 60
+            isAutomaticReconnect = true; isCleanSession = true; keepAliveInterval = 60; connectionTimeout = 15
             if (cfg.mqttUser.isNotEmpty()) { userName = cfg.mqttUser; password = cfg.mqttPass.toCharArray() }
             setWill("$topic/status", JSONObject().put("online", false).toString().toByteArray(), 1, true)
         }
-        runCatching { c.connect(opts) }.onFailure { Log.w(TAG, "mqtt connect failed", it) }
+        val listener = object : org.eclipse.paho.client.mqttv3.IMqttActionListener {
+            override fun onSuccess(t: org.eclipse.paho.client.mqttv3.IMqttToken?) { mqttError = null }
+            override fun onFailure(t: org.eclipse.paho.client.mqttv3.IMqttToken?, e: Throwable?) {
+                Log.w(TAG, "mqtt connect failed", e)
+                mqttError = "$uri: ${e?.message} ${e?.cause ?: ""}"
+                main.postDelayed({ if (mqtt === c && !c.isConnected) runCatching { c.connect(opts, null, this) } }, 30_000)
+            }
+        }
+        runCatching { c.connect(opts, null, listener) }.onFailure { mqttError = "$uri: $it" }
         mqtt = c
     }
 

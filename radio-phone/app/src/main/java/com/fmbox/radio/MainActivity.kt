@@ -77,7 +77,8 @@ class MainActivity : ComponentActivity() {
                     "Radio running • ${b.stations.size} FM stations • battery ${b.charger.percent}% " +
                     (if (b.charger.plugged) "charging" else "not charging") +
                     "\nHand remote: ${if (b.remote.link.connected) "connected" else "not found"}" +
-                    " • Charger switch: ${if (b.charger.linked) "connected" else "not found"}"
+                    " • Charger switch: ${if (b.charger.linked) "connected" else "not found"}" +
+                    "\nSon's app link (MQTT): " + (if (b.mqttConnected) "connected" else (b.mqttError ?: "not connected"))
                 delay(2000)
             }
         }

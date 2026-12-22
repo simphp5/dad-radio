@@ -54,7 +54,11 @@ fun App(box: FmBoxClient, ctx: Context) {
 
     LaunchedEffect(settings) {
         if (settings.host.isNotEmpty()) {
-            error = runCatching { box.connect(settings) }.exceptionOrNull()?.message
+            error = runCatching { box.connect(settings) }.exceptionOrNull()?.let { e ->
+                // Show the real reason (e.g. "connection refused", "timed out", "no route"), not only Paho's summary
+                listOfNotNull(e.message, e.cause?.let { it.javaClass.simpleName + ": " + it.message }).joinToString(" — ") +
+                    "\nTry port 8884 (secure WebSocket) if your mobile network blocks 8883."
+            }
         }
     }
 
