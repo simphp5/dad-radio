@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
             Text("3. Test", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { RadioService.box?.handle("prev") }) { Text("◀ Prev") }
-                OutlinedButton(onClick = { RadioService.box?.handle("next") }) { Text("FM ▶") }
+                OutlinedButton(onClick = { RadioService.box?.handle("next") }) { Text("Next ▶") }
                 OutlinedButton(onClick = { RadioService.box?.handle("tv_tap") }) { Text("TV") }
                 OutlinedButton(onClick = { RadioService.box?.handle("what_time") }) { Text("Time") }
             }
