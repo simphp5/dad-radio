@@ -53,13 +53,17 @@ fun App(box: FmBoxClient, ctx: Context) {
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(settings) {
-        if (settings.host.isNotEmpty()) {
+        // Keep trying until the first connection works (Paho only auto-reconnects after a first success)
+        while (settings.host.isNotEmpty() && !box.connected.value) {
             error = runCatching { box.connect(settings) }.exceptionOrNull()?.let { e ->
-                // Show the real reason (e.g. "connection refused", "timed out", "no route"), not only Paho's summary
+                // Show the real reason (e.g. "connection refused", "timed out"), not only Paho's summary
                 listOfNotNull(e.message, e.cause?.let { it.javaClass.simpleName + ": " + it.message }).joinToString(" — ") +
-                    "\nTry port 8884 (secure WebSocket) if your mobile network blocks 8883."
+                    "\nRetrying every 15 s. If it never connects on mobile data, try port 8884."
             }
+            if (error == null) break
+            kotlinx.coroutines.delay(15_000)
         }
+        if (box.connected.value) error = null
     }
 
     Scaffold(bottomBar = {
