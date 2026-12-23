@@ -31,7 +31,7 @@ so the Redmi 11 can be next to it or in another town.
 | Hold YouTube, say "இளையராஜா பாடல்கள்", let go | say தேடுகிறேன், then play songs. Tap ▶ / ◀ = next / previous video. Tap YouTube again = back to FM |
 | Hold TV, say "புதிய தலைமுறை" | find the live channel and play it |
 | Hold YouTube, say "சத்தத்தை கூட்டு" | turn the volume up |
-| Tap What's on? | say what is playing and the time |
+| Tap What's on? | first 4 times a day: time, day, Tamil and English date, then what is playing. After that: time, then what is playing |
 | Tap Power | say நிறுத்தப்பட்டது and stop. Tap again to start |
 | Remote tab: type Tamil text, *Say to Dad* | speak it after "உங்கள் மகனிடமிருந்து செய்தி" |
 | Turn the Redmi 9 off and on | start by itself and play the last station |

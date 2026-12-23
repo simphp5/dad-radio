@@ -260,7 +260,7 @@ class Box(private val ctx: Context) {
             "vol_down" -> { s.volume = maxOf(5, s.volume - 5); applyVolume() }
             "mute" -> { s.muted = !s.muted; applyVolume() }
             "time" -> say(Tamil.timeText())
-            "what_time" -> say((if (s.power && current() != null) spokenName(current()) else Tamil.SAY.getValue("off")) + ". " + Tamil.timeText())
+            "what_time" -> whatsOn()
             "what" -> say(if (s.power && current() != null) spokenName(current()) else Tamil.SAY.getValue("off"))
             "set_states" -> {
                 val o = arg as JSONObject
@@ -308,12 +308,23 @@ class Box(private val ctx: Context) {
     private var phoneCtx: String? = null
     fun talkReleasedPhone(ctx: String) { phoneCtx = ctx; speech.stopPhoneMic() }
 
+    /** "What's on": the first 4 times each day say time, day and date (Tamil + English calendar), then what is playing;
+     *  after that only the time, then what is playing. */
+    private fun whatsOn() {
+        val prefs = ctx.getSharedPreferences("whats_on", Context.MODE_PRIVATE)
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val count = if (prefs.getString("day", "") == today) prefs.getInt("count", 0) else 0
+        prefs.edit().putString("day", today).putInt("count", count + 1).apply()
+        val item = current()
+        val playing = if (item != null && state.power) spokenName(item) else Tamil.SAY.getValue("off")
+        say(if (count < 4) Tamil.timeText() + ". " + Tamil.dateText() + ". " + playing else Tamil.timeText() + ". " + playing)
+    }
+
     /** Remote hold ended: the voice audio arrived over Bluetooth. */
     fun talkReleasedRemote(ctx: String, pcm: ByteArray) {
         val secs = pcm.size / 32000.0
         if (secs < 0.7) {                                    // a short tap: say what is playing and the time
-            val item = current()
-            say((if (item != null && state.power) spokenName(item) else Tamil.SAY.getValue("off")) + ". " + Tamil.timeText())
+            whatsOn()
             return
         }
         if (busy) return

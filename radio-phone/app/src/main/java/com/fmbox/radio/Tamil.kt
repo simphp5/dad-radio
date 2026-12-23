@@ -50,6 +50,40 @@ object Tamil {
         return "இப்போது $part $h மணி ${c.get(Calendar.MINUTE)} நிமிடம்"
     }
 
+    // ------------------------------------------------------------ date: weekday, Tamil calendar and English calendar
+    private val WEEKDAYS = listOf("ஞாயிற்றுக்கிழமை", "திங்கட்கிழமை", "செவ்வாய்க்கிழமை", "புதன்கிழமை", "வியாழக்கிழமை", "வெள்ளிக்கிழமை", "சனிக்கிழமை")
+    private val TAMIL_MONTHS = listOf("சித்திரை", "வைகாசி", "ஆனி", "ஆடி", "ஆவணி", "புரட்டாசி", "ஐப்பசி", "கார்த்திகை", "மார்கழி", "தை", "மாசி", "பங்குனி")
+    private val ENGLISH_MONTHS = listOf("ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்")
+
+    /** Sidereal (Lahiri) sun longitude at 18:00 IST of a day; the Tamil month is the sun's sign at sunset. */
+    private fun siderealSun(y: Int, m: Int, d: Int): Double {
+        val ms = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply { clear(); set(y, m - 1, d, 12, 30) }.timeInMillis
+        val n = ms / 86_400_000.0 + 2440587.5 - 2451545.0
+        val l = 280.460 + 0.9856474 * n
+        val g = Math.toRadians(357.528 + 0.9856003 * n)
+        val lam = l + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)
+        val ayanamsa = 23.853 + n / 365.25 * 0.013969
+        return ((lam - ayanamsa) % 360 + 360) % 360
+    }
+
+    /** Tamil month index (0 = சித்திரை) and day number for a date. Checked against 2026 dates (Chithirai 1 = Apr 14, Margazhi 1 = Dec 16). */
+    fun tamilDate(y: Int, m: Int, d: Int): Pair<Int, Int> {
+        val day = java.time.LocalDate.of(y, m, d)
+        fun sign(x: java.time.LocalDate) = (siderealSun(x.year, x.monthValue, x.dayOfMonth) / 30).toInt()
+        val month = sign(day)
+        var k = 0
+        while (k < 32 && sign(day.minusDays((k + 1).toLong())) == month) k++
+        return month to k + 1
+    }
+
+    /** "இன்று செவ்வாய்க்கிழமை. தமிழ் தேதி மார்கழி 7. ஆங்கில தேதி டிசம்பர் 22, 2026" */
+    fun dateText(): String {
+        val c = Calendar.getInstance()
+        val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH) + 1; val d = c.get(Calendar.DAY_OF_MONTH)
+        val (tm, td) = tamilDate(y, m, d)
+        return "இன்று ${WEEKDAYS[c.get(Calendar.DAY_OF_WEEK) - 1]}. தமிழ் தேதி ${TAMIL_MONTHS[tm]} $td. ஆங்கில தேதி ${ENGLISH_MONTHS[m - 1]} $d, $y"
+    }
+
     // ------------------------------------------------------------ FM station names
     val CITY = linkedMapOf(
         "tamil nadu" to listOf("தமிழ்நாடு", "தமிழ் நாடு"),
