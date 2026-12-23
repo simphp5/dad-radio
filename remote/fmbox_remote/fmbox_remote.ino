@@ -1,11 +1,13 @@
 /*
-  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 7 buttons + small LiPo)
+  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 7 buttons + 3 AA alkaline cells)
 
   - 7 buttons, each between a pin and GND (internal pull-ups).
   - Hold YOUTUBE or TV: the built-in microphone records and streams the voice to the box over Bluetooth LE.
-  - After 5 minutes without a press it deep-sleeps; any button wakes it (first press is sent after reconnect).
+  - After 1 minute without a press it deep-sleeps to save the cells; any button wakes it. The press that woke it
+    is kept and sent once the box has reconnected. To change the time, edit SLEEP_AFTER_MS.
+  - Power: 3 x AA alkaline -> 1N5819 diode (stripe to the board) -> 5V pin, minus -> GND. Never the BAT pads.
 
-  Arduino IDE: board "XIAO_ESP32S3", esp32 core by Espressif 3.x, Tools > PSRAM: "OPI PSRAM".
+  Arduino IDE: board "XIAO_ESP32S3", esp32 core by Espressif 3.x (not 4.x, its Bluetooth API differs), Tools > PSRAM: "OPI PSRAM".
 
   BLE protocol (the box's remote_ble.py is the other side):
     Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
@@ -29,27 +31,58 @@ const int PINS[7] = {1, 2, 3, 4, 5, 6, 7};   // prev, next, youtube, tv, vol-, v
 enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR };
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
-const uint32_t HOLD_MS = 400, LONG_MS = 5000, REPEAT_MS = 300, SLEEP_AFTER_MS = 5UL * 60 * 1000;
+const uint32_t HOLD_MS = 400, LONG_MS = 5000, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
 
 I2SClass i2s;
 BLECharacteristic *btnChar, *audioChar;
+BLE2902 *btnCccd, *audioCccd;
 volatile bool connected = false;
 uint32_t lastActivity = 0;
 
 struct Btn { bool down; uint32_t since; bool holdSent; uint32_t lastRepeat; } btn[7];
 
-// queue events pressed before BLE is connected (e.g. the press that woke the remote)
+// events not delivered yet (e.g. the press that woke the remote), sent in order once the box is listening
 uint8_t pending[16][2]; int pendingN = 0;
+uint32_t lastTry = 0;
+bool delivered;                      // result of the last notify, set by ButtonCB
 
 class ServerCB : public BLEServerCallbacks {
   void onConnect(BLEServer *s) { connected = true; }
-  void onDisconnect(BLEServer *s) { connected = false; BLEDevice::startAdvertising(); }
+  void onDisconnect(BLEServer *s) {
+    connected = false;
+    btnCccd->setNotifications(false);                         // the box must subscribe again after reconnecting
+    audioCccd->setNotifications(false);
+    BLEDevice::startAdvertising();
+  }
 };
 
-void sendEvent(uint8_t ev, uint8_t b) {
+class ButtonCB : public BLECharacteristicCallbacks {
+  void onStatus(BLECharacteristic *c, Status s, uint32_t code) {
+    delivered = (s == SUCCESS_NOTIFY || s == SUCCESS_INDICATE);   // fails until the box has subscribed
+  }
+};
+
+bool deliver(uint8_t ev, uint8_t b) {
+  if (!connected) return false;
   uint8_t msg[2] = {ev, b};
-  if (connected) { btnChar->setValue(msg, 2); btnChar->notify(); }
-  else if (pendingN < 16) { pending[pendingN][0] = ev; pending[pendingN][1] = b; pendingN++; }
+  delivered = true;
+  btnChar->setValue(msg, 2);
+  btnChar->notify();
+  return delivered;
+}
+
+void sendEvent(uint8_t ev, uint8_t b) {
+  if (pendingN == 0 && deliver(ev, b)) return;
+  if (pendingN < 16) { pending[pendingN][0] = ev; pending[pendingN][1] = b; pendingN++; }
+}
+
+void flushPending() {
+  if (!pendingN || !connected || millis() - lastTry < 50) return;
+  lastTry = millis();
+  while (pendingN && deliver(pending[0][0], pending[0][1])) {
+    pendingN--;
+    memmove(pending[0], pending[1], pendingN * 2);
+  }
 }
 
 uint8_t muLaw(int16_t s) {           // G.711 mu-law encoder
@@ -70,7 +103,7 @@ void streamAudio() {
   static int16_t pcm[240];
   static uint8_t out[240];
   size_t got = i2s.readBytes((char *)pcm, sizeof(pcm)) / 2;
-  if (!connected || got == 0) return;
+  if (!connected || pendingN || got == 0) return;              // the box must see HOLD_START first
   for (size_t i = 0; i < got; i++) out[i] = muLaw(pcm[i] * 4);   // *4 = mic gain
   audioChar->setValue(out, got);
   audioChar->notify();
@@ -88,7 +121,11 @@ void goToSleep() {
 }
 
 void setup() {
-  for (int i = 0; i < 7; i++) pinMode(PINS[i], INPUT_PULLUP);
+  uint64_t woke = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1 ? esp_sleep_get_ext1_wakeup_status() : 0;
+  for (int i = 0; i < 7; i++) {
+    rtc_gpio_deinit((gpio_num_t)PINS[i]);                     // back to a normal input after deep sleep
+    pinMode(PINS[i], INPUT_PULLUP);
+  }
 
   i2s.setPinsPdmRx(42, 41);                                   // Sense board PDM mic
   i2s.begin(I2S_MODE_PDM_RX, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
@@ -99,14 +136,19 @@ void setup() {
   server->setCallbacks(new ServerCB());
   BLEService *svc = server->createService(SVC_UUID);
   btnChar = svc->createCharacteristic(BTN_UUID, BLECharacteristic::PROPERTY_NOTIFY);
-  btnChar->addDescriptor(new BLE2902());
+  btnChar->addDescriptor(btnCccd = new BLE2902());
+  btnChar->setCallbacks(new ButtonCB());
   audioChar = svc->createCharacteristic(AUDIO_UUID, BLECharacteristic::PROPERTY_NOTIFY);
-  audioChar->addDescriptor(new BLE2902());
+  audioChar->addDescriptor(audioCccd = new BLE2902());
   svc->start();
   BLEAdvertising *adv = BLEDevice::getAdvertising();
   adv->addServiceUUID(SVC_UUID);
   BLEDevice::startAdvertising();
   lastActivity = millis();
+
+  // A short press is already over by now, so loop() would miss it. If still held, loop() handles it.
+  for (int i = 0; i < 7; i++)
+    if ((woke >> PINS[i] & 1) && digitalRead(PINS[i]) == HIGH) sendEvent(EV_TAP, i);
 }
 
 void loop() {
@@ -122,7 +164,7 @@ void loop() {
       uint32_t held = now - b.since;
       if ((i == B_YT || i == B_TV) && !b.holdSent && held >= HOLD_MS) { b.holdSent = true; sendEvent(EV_HOLD_START, i); }
       if (i == B_PWR && !b.holdSent && held >= LONG_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
-      if ((i == B_VDN || i == B_VUP) && held >= HOLD_MS && now - b.lastRepeat >= REPEAT_MS) { b.lastRepeat = now; sendEvent(EV_TAP, i); }
+      if ((i == B_VDN || i == B_VUP) && held >= HOLD_MS && connected && !pendingN && now - b.lastRepeat >= REPEAT_MS) { b.lastRepeat = now; sendEvent(EV_TAP, i); }
       lastActivity = now;
     } else if (!d && b.down) {                                // released
       b.down = false;
@@ -132,11 +174,7 @@ void loop() {
     }
   }
 
-  if (connected && pendingN) {                                // flush presses made while connecting
-    delay(300);
-    for (int k = 0; k < pendingN; k++) sendEvent(pending[k][0], pending[k][1]);
-    pendingN = 0;
-  }
+  flushPending();
 
   if (recording()) streamAudio();
   else delay(10);

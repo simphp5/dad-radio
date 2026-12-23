@@ -24,7 +24,7 @@ import java.util.UUID
  * Bluetooth LE links, both made by our own small ESP32 boards:
  *  - "FMBox-Remote": Dad's hand remote (remote/fmbox_remote). Buttons + voice audio.
  *  - "FMBox-Charger": the charging switch (charger/fmbox_charger). Turns the USB charging on/off.
- * Each link reconnects by itself (the remote sleeps after 5 minutes; a key press wakes it).
+ * Each link reconnects by itself (the remote sleeps after 1 minute; a key press wakes it).
  */
 @SuppressLint("MissingPermission")
 class BleLink(
