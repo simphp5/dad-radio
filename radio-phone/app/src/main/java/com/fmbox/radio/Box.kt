@@ -413,6 +413,16 @@ class Box(private val ctx: Context) {
             is Tamil.Act.Fm -> setMode("fm", act.index, if (act.index == null) Tamil.SAY.getValue("fm") else "")
             is Tamil.Act.Tv -> setMode("tv", act.index, if (act.index == null) Tamil.SAY.getValue("tv") else "")
             is Tamil.Act.Yt -> if (act.query != null) youtube(act.query) else setMode("yt")
+            is Tamil.Act.Call -> {
+                val name = act.name
+                scope.launch {
+                    val who = withContext(Dispatchers.IO) { calls.find(name) }
+                    if (who == null) say("$name என்ற பெயர் தொடர்புகளில் இல்லை")
+                    else say("${who.first} அவர்களுக்கு அழைக்கிறேன்", resume = false) {
+                        if (!calls.ring(who.second)) say("அழைக்க முடியவில்லை")
+                    }
+                }
+            }
         }
         save(); publishStatus()
     }

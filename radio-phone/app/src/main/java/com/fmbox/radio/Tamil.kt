@@ -163,13 +163,50 @@ object Tamil {
         data class Tv(val index: Int?) : Act()
         data class Yt(val query: String?) : Act()
         data class Cmd(val name: String) : Act()   // off, vol_up, vol_down, time, what, next, prev
+        data class Call(val name: String) : Act()  // "மகனுக்கு போன் போடு": phone someone in the contacts
     }
+
+    // ------------------------------------------------------------ voice dialling
+    private val CALL_WORDS = setOf("போன்", "ஃபோன்", "கால்", "phone", "call", "போனு", "காலு")
+    private val CALL_FILLER = setOf("பண்ணு", "போடு", "பண்ணுங்க", "போடுங்க", "பண்ணுங்கள்", "போடுங்கள்", "செய்", "செய்யுங்கள்",
+        "to", "please", "அடி", "அடிங்க")
+
+    /** "சத்யாவுக்கு போன் போடு" -> "சத்யா"; null when it is not a call request. */
+    fun callName(t: String): String? {
+        val words = t.split(" ").filter { it.isNotBlank() }
+        val isCall = words.any { it in CALL_WORDS || it.startsWith("அழை") || it.startsWith("போன்") || it.startsWith("ஃபோன்") }
+        if (!isCall) return null
+        val rest = words.filterNot { it in CALL_WORDS || it in CALL_FILLER || it.startsWith("அழை") || it.startsWith("போன்") || it.startsWith("ஃபோன்") }
+            .map { w -> listOf("வுக்கு", "யுக்கு", "க்கு", "கிட்ட", "இடம்", "ிடம்", "கு").fold(w) { acc, s -> if (acc.length > s.length + 1 && acc.endsWith(s)) acc.removeSuffix(s) else acc } }
+        return rest.joinToString(" ").trim().ifEmpty { null }
+    }
+
+    private val TA_CONS = mapOf('க' to "k", 'ங' to "n", 'ச' to "s", 'ஞ' to "n", 'ட' to "t", 'ண' to "n", 'த' to "t", 'ந' to "n",
+        'ப' to "p", 'ம' to "m", 'ய' to "y", 'ர' to "r", 'ல' to "l", 'வ' to "v", 'ழ' to "l", 'ள' to "l", 'ற' to "r", 'ன' to "n",
+        'ஜ' to "s", 'ஷ' to "s", 'ஸ' to "s", 'ஹ' to "")
+
+    /** Rough sound skeleton so "சத்யா" matches a contact saved as "Sathya" or "Sathiya". */
+    fun skeleton(name: String): String {
+        val s = name.lowercase()
+        val latin = if (s.any { it in '\u0B80'..'\u0BFF' }) s.map { TA_CONS[it] ?: if (it in 'a'..'z') it.toString() else "" }.joinToString("")
+        else s.replace("ph", "p").replace("th", "t").replace("sh", "s").replace("ch", "s").replace("zh", "l")
+            .replace("kh", "k").replace("gh", "k").replace("dh", "t").replace("bh", "p")
+            .map { c -> when (c) { 'c', 'g', 'q' -> "k"; 'd' -> "t"; 'b', 'f' -> "p"; 'w' -> "v"; 'z', 'j' -> "s"; 'x' -> "ks"
+                'a', 'e', 'i', 'o', 'u', 'h' -> ""; in 'a'..'z' -> c.toString(); else -> "" } }.joinToString("")
+        return latin.replace(Regex("(.)\\1+"), "$1")
+    }
+
+    /** Relation words that may stand for a contact saved under the other language. */
+    val RELATIONS = mapOf("மகன்" to listOf("son", "magan"), "பையன்" to listOf("son"), "மகள்" to listOf("daughter", "magal"),
+        "பொண்ணு" to listOf("daughter"), "மனைவி" to listOf("wife"), "அம்மா" to listOf("amma", "mother"),
+        "டாக்டர்" to listOf("doctor", "dr"), "தம்பி" to listOf("thambi", "brother"), "அண்ணன்" to listOf("annan", "brother"))
 
     private fun has(t: String, words: List<String>) = words.any { it in t }
 
     fun parse(text: String, fm: List<Station>, tv: List<TvChannel>): Act? {
         val t = text.lowercase().replace(Regex("\\s+"), " ").trim()
         if (t.isEmpty()) return null
+        callName(t)?.let { return Act.Call(it) }
         val sound = has(t, listOf("சத்த", "சவுண்ட்", "வால்யூம்", "ஒலி", "volume", "sound"))
         if (sound && has(t, listOf("கூட்டு", "அதிக", "ஏத்து", "ஏற்று", "பெருசு", "பெரிசு"))) return Act.Cmd("vol_up")
         if (sound && has(t, listOf("குறை", "கம்மி", "இறக்கு", "சின்ன"))) return Act.Cmd("vol_down")

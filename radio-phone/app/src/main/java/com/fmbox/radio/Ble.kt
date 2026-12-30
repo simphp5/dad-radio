@@ -171,14 +171,17 @@ class HandRemote(ctx: Context, private val box: Box) {
         box.main.post {
             when (ev) {
                 TAP -> box.handle(when (name) { "youtube" -> "youtube_tap"; "tv" -> "tv_tap"; else -> name })
-                // Hold YouTube/TV: Dad speaks to the radio phone's own mic (it is near him), not the remote's
+                // Hold YouTube/TV: Dad speaks into the remote's own mic; its audio comes over Bluetooth LE
                 HOLD_START -> if (name == "youtube" || name == "tv") {
                     holdAt = System.currentTimeMillis()
-                    box.talkPressedPhone(if (name == "youtube") "yt" else "tv")
+                    synchronized(audio) { audio.reset() }
+                    collecting = true
+                    box.talkPressed()
                 }
                 HOLD_END -> if (name == "youtube" || name == "tv") {
-                    if (System.currentTimeMillis() - holdAt < 700) box.talkCancelledPhone()
-                    else box.talkReleasedPhone(if (name == "youtube") "yt" else "tv")
+                    collecting = false
+                    val pcm = synchronized(audio) { audio.toByteArray() }
+                    box.talkReleasedRemote(if (name == "youtube") "yt" else "tv", pcm)
                 }
                 LONG -> when (name) {
                     "power" -> box.handle("power", false)

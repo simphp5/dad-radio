@@ -34,7 +34,10 @@ class Calls(private val ctx: Context, private val onRinging: (String) -> Unit, p
         override fun onCallStateChanged(state: Int, number: String?) {
             when (state) {
                 TelephonyManager.CALL_STATE_RINGING -> { ringing = true; onRinging(callerName(number)) }
-                TelephonyManager.CALL_STATE_OFFHOOK -> { ringing = false; inCall = true }
+                TelephonyManager.CALL_STATE_OFFHOOK -> {
+                    ringing = false; inCall = true
+                    android.os.Handler(ctx.mainLooper).postDelayed({ speaker() }, 1200)   // answered or dialled: loudspeaker
+                }
                 TelephonyManager.CALL_STATE_IDLE -> {
                     val was = active
                     ringing = false; inCall = false
@@ -66,6 +69,50 @@ class Calls(private val ctx: Context, private val onRinging: (String) -> Unit, p
             else -> false
         }
     }.getOrElse { Log.w(TAG, "call button failed", it); active }
+
+    /** Voice dialling: the contact (name to number) that sounds most like [spoken], or null. */
+    fun find(spoken: String): Pair<String, String>? = runCatching {
+        val want = Tamil.skeleton(spoken)
+        val alias = Tamil.RELATIONS[spoken.trim()] ?: emptyList()
+        var best: Pair<String, String>? = null; var bestScore = 99
+        ctx.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0) ?: continue; val num = c.getString(1) ?: continue
+                val low = name.lowercase()
+                val score = when {
+                    low == spoken.lowercase().trim() || low.contains(spoken.lowercase().trim()) -> 0
+                    alias.any { low == it || low.split(" ").contains(it) } -> 0
+                    else -> {
+                        val sk = Tamil.skeleton(name)
+                        val first = Tamil.skeleton(name.split(" ").first())
+                        when {
+                            want.length >= 2 && (sk == want || first == want) -> 1
+                            want.length >= 3 && (sk.startsWith(want) || first.startsWith(want)) -> 2
+                            want.length >= 3 && distance(first, want) <= 1 -> 3
+                            else -> 99
+                        }
+                    }
+                }
+                if (score < bestScore) { bestScore = score; best = name to num }
+            }
+        }
+        best
+    }.getOrElse { Log.w(TAG, "contact lookup failed", it); null }
+
+    @SuppressLint("MissingPermission")
+    fun ring(number: String) = runCatching { telecom.placeCall(Uri.fromParts("tel", number, null), null) }
+        .onFailure { Log.w(TAG, "dial failed", it) }.isSuccess
+
+    private fun distance(a: String, b: String): Int {
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length)
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+        return d[a.length][b.length]
+    }
 
     /** Hold CALL while it rings: decline. */
     @SuppressLint("MissingPermission")
