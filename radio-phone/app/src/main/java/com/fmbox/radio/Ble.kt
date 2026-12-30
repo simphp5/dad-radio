@@ -147,7 +147,7 @@ class BleLink(
     }
 }
 
-/** Dad's hand remote: 7 buttons and a mic. Same protocol as remote/fmbox_remote.ino. */
+/** Dad's hand remote: 9 buttons. Same protocol as remote/fmbox_remote.ino. */
 class HandRemote(ctx: Context, private val box: Box) {
     private val audio = ByteArrayOutputStream()
     private var collecting = false
@@ -157,6 +157,8 @@ class HandRemote(ctx: Context, private val box: Box) {
         onState = { up -> box.remoteConnected(up) })
 
     private fun linkRef(): BleLink = link
+
+    private var holdAt = 0L
 
     private fun onData(uuid: UUID, data: ByteArray) {
         if (uuid == AUDIO) {
@@ -169,17 +171,16 @@ class HandRemote(ctx: Context, private val box: Box) {
         box.main.post {
             when (ev) {
                 TAP -> box.handle(when (name) { "youtube" -> "youtube_tap"; "tv" -> "tv_tap"; else -> name })
+                // Hold YouTube/TV: Dad speaks to the radio phone's own mic (it is near him), not the remote's
                 HOLD_START -> if (name == "youtube" || name == "tv") {
-                    synchronized(audio) { audio.reset() }
-                    collecting = true
-                    box.talkPressed()
+                    holdAt = System.currentTimeMillis()
+                    box.talkPressedPhone(if (name == "youtube") "yt" else "tv")
                 }
                 HOLD_END -> if (name == "youtube" || name == "tv") {
-                    collecting = false
-                    val pcm = synchronized(audio) { audio.toByteArray() }
-                    box.talkReleasedRemote(if (name == "youtube") "yt" else "tv", pcm)
+                    if (System.currentTimeMillis() - holdAt < 700) box.talkCancelledPhone()
+                    else box.talkReleasedPhone(if (name == "youtube") "yt" else "tv")
                 }
-                LONG -> if (name == "power") box.handle("power", false)
+                LONG -> when (name) { "power" -> box.handle("power", false); "call" -> box.handle("call_decline") }
             }
         }
     }
@@ -191,7 +192,7 @@ class HandRemote(ctx: Context, private val box: Box) {
         val SVC: UUID = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
         val BTN: UUID = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
         val AUDIO: UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
-        val BUTTONS = listOf("prev", "next", "youtube", "tv", "vol_down", "vol_up", "power")
+        val BUTTONS = listOf("prev", "next", "youtube", "tv", "vol_down", "vol_up", "power", "call", "messages")
         const val TAP = 1; const val HOLD_START = 2; const val HOLD_END = 3; const val LONG = 4
 
         /** G.711 mu-law to 16-bit PCM. */

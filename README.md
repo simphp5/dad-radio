@@ -19,9 +19,12 @@ Everything the box does is spoken in Tamil, so no screen is needed. The son mana
 | VOL - | 19 | Quieter (hold = keep going) | |
 | VOL + | 26 | Louder (hold = keep going) | |
 | POWER | 20 | On / off | Hold 5 s = safe shutdown |
+| CALL (remote D9) | – | Ringing: answer on loudspeaker. In a call: cut. Hold 5 s while ringing: decline | |
+| MSG (remote D10) | – | "Today 20 messages, 3 from Canara Bank", then reads the bank ones in Tamil | |
 
 Spoken commands that work on YouTube or TV button: "சத்தம் கூட்டு / குறை", "மணி என்ன" (time),
 "என்ன ஓடுது" (what is playing), "நிறுத்து" (stop), "அடுத்த பாட்டு" (next).
+Before each YouTube video a short Tamil intro is spoken (film, year, music, singers, lyricist, cast, director); with a free Gemini key (aistudio.google.com) it is written by Gemini, otherwise taken from the video description.
 YouTube and TV searches are Tamil only, unless Dad names another language ("ஆங்கில பாடல்கள்", "Hindi songs").
 Tip: put a different shape or bump on each button top (or a rubber dot) so they can be told apart by touch.
 
@@ -97,14 +100,16 @@ Then put the VPS address in `mqtt.host` on the box and in the app.
 Station list source: https://github.com/codito/akashvani (stations.json, refreshed daily).
 
 ## Hand remote (optional, remote/)
-Seeed XIAO ESP32S3 Sense + 7 buttons (to D0–D5 and D8, other leg to GND) + 400 mAh LiPo on the battery pads.
+Seeed XIAO ESP32S3 + 9 buttons (to D0–D5 and D8–D10, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
+(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The Pi box needs the Sense board (mic) and `REMOTE_MIC = true`;
+the Redmi 9 radio uses its own mic, so the plain board is enough.
 Arduino IDE: install "esp32 by Espressif" 3.x, board XIAO_ESP32S3, PSRAM "OPI PSRAM", open
 `remote/fmbox_remote/fmbox_remote.ino`, upload. The box finds "FMBox-Remote" by itself (device/remote_ble.py).
-Button order: D0 prev, D1 next, D2 YouTube, D3 TV, D4 vol-, D5 vol+, D8 power.
+Button order: D0 prev, D1 next, D2 YouTube, D3 TV, D4 vol-, D5 vol+, D8 power, D9 call, D10 messages (the last two work with the Redmi 9 radio only).
 
 ## Power
 The box has no battery. It runs from the wall with the official Raspberry Pi 27 W USB-C adapter (5 V 5 A).
 When power comes on it starts by itself, says hello in Tamil and plays the last station.
 After a power cut it simply starts again when power returns. Use a good A2 class microSD card,
 because sudden power cuts are hard on cheap cards.
-The hand remote keeps its own small 400 mAh battery and charges from any USB-C phone charger.
+The hand remote runs on 3 AA alkaline cells.

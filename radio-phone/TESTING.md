@@ -33,6 +33,9 @@ so the Redmi 11 can be next to it or in another town.
 | Hold YouTube, say "சத்தத்தை கூட்டு" | turn the volume up |
 | Tap What's on? | first 4 times a day: time, day, Tamil and English date, then what is playing. After that: time, then what is playing |
 | Tap Power | say நிறுத்தப்பட்டது and stop. Tap again to start |
+| Ring the Redmi 9 from another phone | say who is calling. Dad tab *Call* = answer on loudspeaker, *Call* again = cut |
+| Dad tab *Bank messages* | say "today N messages, M Canara Bank", then read the bank ones in Tamil |
+| Play a film song | first say film, year, music, singers... in Tamil (best with a Gemini key) |
 | Remote tab: type Tamil text, *Say to Dad* | speak it after "உங்கள் மகனிடமிருந்து செய்தி" |
 | Turn the Redmi 9 off and on | start by itself and play the last station |
 

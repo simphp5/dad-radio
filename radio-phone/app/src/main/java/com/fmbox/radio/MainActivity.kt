@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun askPermissions() {
-        val p = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        val p = mutableListOf(Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.READ_CONTACTS, Manifest.permission.READ_SMS)
         if (Build.VERSION.SDK_INT >= 31) p += listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else p += Manifest.permission.ACCESS_FINE_LOCATION
         if (Build.VERSION.SDK_INT >= 33) p += Manifest.permission.POST_NOTIFICATIONS
@@ -87,7 +89,7 @@ class MainActivity : ComponentActivity() {
             Text(status)
 
             Text("1. Allow access", style = MaterialTheme.typography.titleMedium)
-            Button(onClick = { askPermissions() }, Modifier.fillMaxWidth()) { Text("Allow mic and Bluetooth") }
+            Button(onClick = { askPermissions() }, Modifier.fillMaxWidth()) { Text("Allow mic, Bluetooth, calls and SMS") }
             Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth()) {
                 Text("Turn on \"Dad's radio keypad\" (only if using a keypad)")
             }
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
             OutlinedTextField(c.mqttUser, { c = c.copy(mqttUser = it.trim()) }, label = { Text("MQTT user") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(c.mqttPass, { c = c.copy(mqttPass = it) }, label = { Text("MQTT password") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(c.googleKey, { c = c.copy(googleKey = it.trim()) }, label = { Text("Google Cloud key (for remote voice, optional)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(c.geminiKey, { c = c.copy(geminiKey = it.trim()) }, label = { Text("Gemini key (free, aistudio.google.com): Tamil intro before each video") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(c.chargeLow.toString(), { c = c.copy(chargeLow = it.toIntOrNull() ?: 30) }, label = { Text("Charge ON at %") }, modifier = Modifier.weight(1f))
                 OutlinedTextField(c.chargeHigh.toString(), { c = c.copy(chargeHigh = it.toIntOrNull() ?: 80) }, label = { Text("Charge OFF at %") }, modifier = Modifier.weight(1f))

@@ -5,7 +5,7 @@ The Redmi 9 replaces the Raspberry Pi box. It plays Akashvani FM (Tamil Nadu + P
 The phone's own 4G (Jio SIM) and Wi-Fi are used, with Android switching between them by itself.
 
 Dad controls it with:
-- **Hand remote** (`remote/fmbox_remote`, XIAO ESP32S3 Sense). It has the same 7 buttons and its own mic, so the phone can be far away (up to about 10 m).
+- **Hand remote** (`remote/fmbox_remote`, XIAO ESP32S3). 9 buttons: the 7 radio buttons, CALL and MESSAGES. Holding YouTube or TV uses the phone's own mic, so keep the phone near Dad.
 - or a **Bluetooth number keypad** (optional). Its voice uses the phone's mic, so the phone must be near him.
   Layout: 7 YouTube, 9 TV, 4 / 6 FM prev / next, 1 / 3 volume, 0 power, 5 what's playing + time. Hold 7 or 9 and speak.
   (The Redmi 9 has one micro-USB port, needed for charging, so a wired USB keypad can't be used.)

@@ -98,6 +98,7 @@ class Speech(private val ctx: Context, private val key: () -> String) {
     }
 
     fun stopPhoneMic() = recognizer?.stopListening()
+    fun cancelPhoneMic() { micResult = null; recognizer?.cancel() }
 
     // ---------------------------------------------------------------- remote audio (16 kHz PCM)
     /** Speech to text for 16-bit 16 kHz mono PCM (little endian). Blocking: call on a background thread. */

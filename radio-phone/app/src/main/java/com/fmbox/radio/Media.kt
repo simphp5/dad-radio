@@ -29,7 +29,8 @@ object Media {
     private var ready = false
 
     /** A playable link: url plus the user agent the player must send. */
-    data class Playable(val url: String, val userAgent: String, val live: Boolean)
+    data class Playable(val url: String, val userAgent: String, val live: Boolean,
+                        val title: String = "", val description: String = "", val uploader: String = "", val seconds: Long = 0)
 
     @Synchronized
     fun init() {
@@ -75,7 +76,8 @@ object Media {
             hls.isNotEmpty() -> hls
             else -> return null
         }
-        Playable(url, userAgentFor(url), live)
+        Playable(url, userAgentFor(url), live, info.name ?: "", runCatching { info.description?.content ?: "" }.getOrDefault(""),
+            info.uploaderName ?: "", info.duration)
     }.getOrElse { Log.w(TAG, "resolve failed $pageUrl", it); null }
 
     /** YouTube checks that the player sends the same app name that NewPipe used to get the link. */
