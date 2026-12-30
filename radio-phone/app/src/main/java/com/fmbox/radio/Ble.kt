@@ -197,7 +197,7 @@ class HandRemote(ctx: Context, private val box: Box) {
         val SVC: UUID = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
         val BTN: UUID = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
         val AUDIO: UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
-        val BUTTONS = listOf("prev", "next", "youtube", "tv", "vol_down", "vol_up", "power", "call", "messages")
+        val BUTTONS = listOf("prev", "next", "youtube", "tv", "vol_down", "vol_up", "power", "call", "messages", "today")
         const val TAP = 1; const val HOLD_START = 2; const val HOLD_END = 3; const val LONG = 4
 
         /** G.711 mu-law to 16-bit PCM. */

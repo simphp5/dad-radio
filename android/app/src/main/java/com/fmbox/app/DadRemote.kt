@@ -106,6 +106,9 @@ fun DadRemoteScreen(box: FmBoxClient, ctx: Context, run: (suspend () -> Unit) ->
             BigKey("Save this\nvideo", Color(0xFFC0392B), Modifier.weight(1f)) { run { box.command("save") } }
             BigKey("Saved\nvideos", Color(0xFFD35400), Modifier.weight(1f)) { run { box.command("saved") } }
         }
+        Row(Modifier.fillMaxWidth().weight(0.8f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigKey("Today\nஇன்று", Color(0xFF2980B9), Modifier.weight(1f)) { run { box.command("today") } }
+        }
     }
 }
 
