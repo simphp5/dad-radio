@@ -1,9 +1,12 @@
 /*
-  FM Box handheld remote  (Seeed XIAO ESP32S3 + 9 buttons + 3 AA alkaline cells)
+  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 9 buttons + 3 AA alkaline cells)
 
   - 9 buttons, each between a pin and GND (internal pull-ups).
   - Hold YOUTUBE or TV: Dad speaks to the radio phone's own mic (it sits near him). The remote only sends hold start/end,
-    so the plain XIAO ESP32S3 is enough. For the Raspberry Pi box, use the Sense board and set REMOTE_MIC to true.
+    so the plain XIAO ESP32S3 also works. The Sense board's mic and camera are for later use: the mic is off (REMOTE_MIC),
+    and the camera has no code yet. Keep the camera unplugged until then, it drains the cells in deep sleep (Seeed: 3 mA).
+    Leave the microSD slot empty: it shares D8, D9 and D10 with POWER, CALL and MSG.
+  - Hold NEXT 1.5 s = save the YouTube video that is playing. Hold PREV 1.5 s = play the saved videos.
   - CALL: tap = answer (loudspeaker) or cut; hold 5 s while ringing = decline.  MSG: today's bank messages.
   - After 1 minute without a press it deep-sleeps to save the cells; any button wakes it. The press that woke it
     is kept and sent once the radio has reconnected. To change the time, edit SLEEP_AFTER_MS.
@@ -14,7 +17,7 @@
   BLE protocol (the box's remote_ble.py is the other side):
     Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
     Buttons  6e400002-...  notify 2 bytes [event, button]
-             event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s: power, call)
+             event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s: power, call; 1.5 s: prev, next)
              button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power, 7 call, 8 messages
     Audio    6e400003-...  notify mu-law bytes, 16 kHz mono, only between hold start and hold end, only if REMOTE_MIC
 */
@@ -34,7 +37,7 @@ const int PINS[NB] = {1, 2, 3, 4, 5, 6, 7, 8, 9};   // prev, next, youtube, tv, 
 enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG };
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
-const uint32_t HOLD_MS = 400, LONG_MS = 5000, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
+const uint32_t HOLD_MS = 400, LONG_MS = 5000, SAVE_MS = 1500, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
 const bool REMOTE_MIC = false;       // true only with the Sense board and the Raspberry Pi box
 
 I2SClass i2s;
@@ -155,9 +158,13 @@ void setup() {
   BLEDevice::startAdvertising();
   lastActivity = millis();
 
-  // A short press is already over by now, so loop() would miss it. If still held, loop() handles it.
-  for (int i = 0; i < NB; i++)
-    if ((woke >> PINS[i] & 1) && digitalRead(PINS[i]) == HIGH) sendEvent(EV_TAP, i);
+  // The press that woke the remote: if it is already over, send it as a tap. If still held, count it from the wake-up.
+  for (int i = 0; i < NB; i++) {
+    if (!(woke >> PINS[i] & 1)) continue;
+    if (digitalRead(PINS[i]) == HIGH) { sendEvent(EV_TAP, i); continue; }
+    btn[i] = {true, 0, false, lastActivity};
+    if (i == B_VDN || i == B_VUP) sendEvent(EV_TAP, i);
+  }
 }
 
 void loop() {
@@ -173,6 +180,7 @@ void loop() {
       uint32_t held = now - b.since;
       if ((i == B_YT || i == B_TV) && !b.holdSent && held >= HOLD_MS) { b.holdSent = true; sendEvent(EV_HOLD_START, i); }
       if ((i == B_PWR || i == B_CALL) && !b.holdSent && held >= LONG_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
+      if ((i == B_PREV || i == B_NEXT) && !b.holdSent && held >= SAVE_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
       if ((i == B_VDN || i == B_VUP) && held >= HOLD_MS && connected && !pendingN && now - b.lastRepeat >= REPEAT_MS) { b.lastRepeat = now; sendEvent(EV_TAP, i); }
       lastActivity = now;
     } else if (!d && b.down) {                                // released

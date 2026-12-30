@@ -100,9 +100,10 @@ Then put the VPS address in `mqtt.host` on the box and in the app.
 Station list source: https://github.com/codito/akashvani (stations.json, refreshed daily).
 
 ## Hand remote (optional, remote/)
-Seeed XIAO ESP32S3 + 9 buttons (to D0–D5 and D8–D10, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
+Seeed XIAO ESP32S3 Sense + 9 buttons (to D0–D5 and D8–D10, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
 (stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The Pi box needs the Sense board (mic) and `REMOTE_MIC = true`;
-the Redmi 9 radio uses its own mic, so the plain board is enough.
+the Redmi 9 radio uses its own mic. Keep the Sense camera unplugged until it is used (it drains the cells) and the microSD slot empty (it shares D8-D10).
+Hold next 1.5 s = save the YouTube video, hold prev 1.5 s = play the saved ones (Redmi 9 radio).
 Arduino IDE: install "esp32 by Espressif" 3.x, board XIAO_ESP32S3, PSRAM "OPI PSRAM", open
 `remote/fmbox_remote/fmbox_remote.ino`, upload. The box finds "FMBox-Remote" by itself (device/remote_ble.py).
 Button order: D0 prev, D1 next, D2 YouTube, D3 TV, D4 vol-, D5 vol+, D8 power, D9 call, D10 messages (the last two work with the Redmi 9 radio only).
