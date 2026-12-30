@@ -19,9 +19,12 @@ Everything the box does is spoken in Tamil, so no screen is needed. The son mana
 | VOL - | 19 | Quieter (hold = keep going) | |
 | VOL + | 26 | Louder (hold = keep going) | |
 | POWER | 20 | On / off | Hold 5 s = safe shutdown |
+| CALL (remote D9) | – | Ringing: answer on loudspeaker. In a call: cut. Hold 5 s while ringing: decline | |
+| MSG (remote D10) | – | "Today 20 messages, 3 from Canara Bank", then reads the bank ones in Tamil | |
 
 Spoken commands that work on YouTube or TV button: "சத்தம் கூட்டு / குறை", "மணி என்ன" (time),
 "என்ன ஓடுது" (what is playing), "நிறுத்து" (stop), "அடுத்த பாட்டு" (next).
+Before each YouTube video a short Tamil intro is spoken (film, year, music, singers, lyricist, cast, director); with a free Gemini key (aistudio.google.com) it is written by Gemini, otherwise taken from the video description.
 YouTube and TV searches are Tamil only, unless Dad names another language ("ஆங்கில பாடல்கள்", "Hindi songs").
 Tip: put a different shape or bump on each button top (or a rubber dot) so they can be told apart by touch.
 

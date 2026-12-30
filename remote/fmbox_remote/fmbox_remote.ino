@@ -1,8 +1,10 @@
 /*
-  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 7 buttons + small LiPo)
+  FM Box handheld remote  (Seeed XIAO ESP32S3 + 9 buttons + small LiPo)
 
-  - 7 buttons, each between a pin and GND (internal pull-ups).
-  - Hold YOUTUBE or TV: the built-in microphone records and streams the voice to the box over Bluetooth LE.
+  - 9 buttons, each between a pin and GND (internal pull-ups).
+  - Hold YOUTUBE or TV: Dad speaks to the radio phone's own mic (it sits near him). The remote only sends hold start/end.
+    On the Sense board the built-in mic still streams too, but the radio app no longer needs it, so the plain XIAO ESP32S3 is enough.
+  - CALL: tap = answer (loudspeaker) or cut; hold 5 s while ringing = decline.  MSG: today's bank messages.
   - After 5 minutes without a press it deep-sleeps; any button wakes it (first press is sent after reconnect).
 
   Arduino IDE: board "XIAO_ESP32S3", esp32 core by Espressif 3.x, Tools > PSRAM: "OPI PSRAM".
@@ -10,8 +12,8 @@
   BLE protocol (the box's remote_ble.py is the other side):
     Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
     Buttons  6e400002-...  notify 2 bytes [event, button]
-             event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s)
-             button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power
+             event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s: power, call)
+             button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power, 7 call, 8 messages
     Audio    6e400003-...  notify mu-law bytes, 16 kHz mono, only between hold start and hold end
 */
 #include <BLEDevice.h>
@@ -24,9 +26,10 @@
 #define BTN_UUID   "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 #define AUDIO_UUID "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
-// XIAO pins D0..D5 and D8 (all can wake from deep sleep)
-const int PINS[7] = {1, 2, 3, 4, 5, 6, 7};   // prev, next, youtube, tv, vol-, vol+, power
-enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR };
+// XIAO pins D0..D5, D8, D9, D10 (GPIO 1-9, all can wake from deep sleep)
+const int NB = 9;
+const int PINS[NB] = {1, 2, 3, 4, 5, 6, 7, 8, 9};   // prev, next, youtube, tv, vol-, vol+, power, call, messages
+enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG };
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
 const uint32_t HOLD_MS = 400, LONG_MS = 5000, REPEAT_MS = 300, SLEEP_AFTER_MS = 5UL * 60 * 1000;
@@ -36,7 +39,7 @@ BLECharacteristic *btnChar, *audioChar;
 volatile bool connected = false;
 uint32_t lastActivity = 0;
 
-struct Btn { bool down; uint32_t since; bool holdSent; uint32_t lastRepeat; } btn[7];
+struct Btn { bool down; uint32_t since; bool holdSent; uint32_t lastRepeat; } btn[NB];
 
 // queue events pressed before BLE is connected (e.g. the press that woke the remote)
 uint8_t pending[16][2]; int pendingN = 0;
@@ -78,7 +81,7 @@ void streamAudio() {
 
 void goToSleep() {
   uint64_t mask = 0;
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < NB; i++) {
     mask |= 1ULL << PINS[i];
     rtc_gpio_pullup_en((gpio_num_t)PINS[i]);
     rtc_gpio_pulldown_dis((gpio_num_t)PINS[i]);
@@ -88,7 +91,7 @@ void goToSleep() {
 }
 
 void setup() {
-  for (int i = 0; i < 7; i++) pinMode(PINS[i], INPUT_PULLUP);
+  for (int i = 0; i < NB; i++) pinMode(PINS[i], INPUT_PULLUP);
 
   i2s.setPinsPdmRx(42, 41);                                   // Sense board PDM mic
   i2s.begin(I2S_MODE_PDM_RX, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
@@ -111,7 +114,7 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < NB; i++) {
     bool d = digitalRead(PINS[i]) == LOW;
     Btn &b = btn[i];
     if (d && !b.down) {                                       // pressed
@@ -121,7 +124,7 @@ void loop() {
     } else if (d && b.down) {                                 // still held
       uint32_t held = now - b.since;
       if ((i == B_YT || i == B_TV) && !b.holdSent && held >= HOLD_MS) { b.holdSent = true; sendEvent(EV_HOLD_START, i); }
-      if (i == B_PWR && !b.holdSent && held >= LONG_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
+      if ((i == B_PWR || i == B_CALL) && !b.holdSent && held >= LONG_MS) { b.holdSent = true; sendEvent(EV_LONG, i); }
       if ((i == B_VDN || i == B_VUP) && held >= HOLD_MS && now - b.lastRepeat >= REPEAT_MS) { b.lastRepeat = now; sendEvent(EV_TAP, i); }
       lastActivity = now;
     } else if (!d && b.down) {                                // released

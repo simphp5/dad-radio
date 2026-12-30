@@ -66,6 +66,7 @@ class Box(private val ctx: Context) {
     private var errors = 0
 
     val remote = HandRemote(ctx, this)
+    val calls = Calls(ctx, { name -> main.post { ringing(name) } }, { main.post { callEnded() } })
     val charger = Charger(ctx, { cfg }, { publishStatus() }, { msg -> alert(msg) })
     private var mqtt: MqttAsyncClient? = null
     @Volatile var mqttError: String? = null      // shown on the setup screen
@@ -77,6 +78,7 @@ class Box(private val ctx: Context) {
         charger.onLowBattery = { say(Tamil.SAY.getValue("battery_low")) }
         remote.start()
         charger.start()
+        calls.start()
         startMqtt()
         scope.launch { refreshStations() }
         say(Tamil.SAY.getValue("hello"), resume = false) { tune(announce = true) }
@@ -86,7 +88,7 @@ class Box(private val ctx: Context) {
     }
 
     fun stop() {
-        remote.stop(); charger.stop()
+        remote.stop(); charger.stop(); calls.stop()
         runCatching { mqtt?.disconnect() }
         player.release(); speech.close(); scope.cancel()
         main.removeCallbacksAndMessages(null)
@@ -139,8 +141,25 @@ class Box(private val ctx: Context) {
             speechBusy = false
             when {
                 then != null -> then()
-                resume && state.power && loaded -> player.play()
+                resume && state.power && loaded && !calls.active -> player.play()
             }
+        }
+    }
+
+    // ------------------------------------------------------------ phone calls (CALL button answers on loudspeaker / cuts)
+    private fun ringing(name: String) {
+        player.pause()
+        say("$name அழைக்கிறார். பேச, அழைப்பு பட்டனை அழுத்துங்கள்", resume = false)
+        pub("alert", JSONObject().put("msg", "Call ringing on Dad's radio: $name").put("t", System.currentTimeMillis() / 1000))
+    }
+
+    private fun callEnded() { say("அழைப்பு முடிந்தது") }
+
+    private fun readBankMessages() {
+        say("செய்திகளை பார்க்கிறேன்", resume = false)
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { BankSms.spoken(ctx, cfg.geminiKey) }
+            say(text)
         }
     }
 
@@ -167,8 +186,13 @@ class Box(private val ctx: Context) {
             if (playable == null) { say(spokenName(item) + ". " + Tamil.SAY.getValue("not_found"), resume = false); return@launch }
             Log.i(TAG, "playing ${nameOf(item)} ${playable.url.take(80)}")
             load(playable)
-            val go = { if (gen == tuneGen && state.power) { player.play(); applyVolume() } }
-            if (announce) say(spoken, resume = false, then = go) else go()
+            // Before a YouTube video: a short Tamil introduction (film, year, music, singers, cast...)
+            val said = if (announce && item is YtItem && !playable.live)
+                (if (prefix.isNotEmpty()) "$prefix. " else "") + withContext(Dispatchers.IO) { Intro.get(ctx, cfg.geminiKey, item.url, playable) }
+                else spoken
+            if (gen != tuneGen) return@launch
+            val go = { if (gen == tuneGen && state.power && !calls.active) { player.play(); applyVolume() } }
+            if (announce) say(said, resume = false, then = go) else go()
             history.addFirst(JSONObject().put("t", System.currentTimeMillis() / 1000).put("mode", mode).put("name", nameOf(item)))
             while (history.size > 20) history.removeLast()
             publishStatus()
@@ -246,6 +270,9 @@ class Box(private val ctx: Context) {
             // Prev/Next follow what is playing: FM stations, TV channels or YouTube videos
             "next", "prev" -> if (!s.power) setMode("fm", prefix = Tamil.SAY.getValue("fm"))
                               else step(if (action == "next") 1 else -1)
+            "call" -> if (!calls.button()) say("அழைப்பு எதுவும் இல்லை")
+            "call_decline" -> calls.decline()
+            "messages" -> readBankMessages()
             "skip", "back" -> step(if (action == "skip") 1 else -1)
             // YouTube / TV buttons: tap to switch to it; tap again to go back to FM
             "youtube_tap" -> when {
@@ -298,15 +325,22 @@ class Box(private val ctx: Context) {
         tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
     }
 
-    /** Keypad hold: listen on the phone's own mic. */
-    fun talkPressedPhone() {
+    /** Keypad or hand-remote hold: listen on the radio phone's own mic (it sits near Dad). */
+    fun talkPressedPhone(ctx: String? = null) {
         if (busy) return
+        phoneCtx = ctx
         player.pause()
         speech.stopSpeaking()
-        speech.startPhoneMic { text -> voiceCommand(phoneCtx, text) }
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+        main.postDelayed({ speech.startPhoneMic { text -> if (text.isNotBlank() || !micCancelled) voiceCommand(phoneCtx, text) } }, 200)
+        micCancelled = false
     }
     private var phoneCtx: String? = null
+    private var micCancelled = false
     fun talkReleasedPhone(ctx: String) { phoneCtx = ctx; speech.stopPhoneMic() }
+
+    /** A very short press on the remote's YouTube/TV hold: no speech, just say what's on. */
+    fun talkCancelledPhone() { micCancelled = true; speech.cancelPhoneMic(); whatsOn() }
 
     /** "What's on": the first 4 times each day say time, day and date (Tamil + English calendar), then what is playing;
      *  after that only the time, then what is playing. */
@@ -484,6 +518,7 @@ class Box(private val ctx: Context) {
                 pub("wifi", JSONObject().put("added", data.optString("ssid", "Wi-Fi")).put("ok", false)
                     .put("msg", "On the phone radio, set Wi-Fi in the phone's own Settings. The Jio SIM works as backup by itself."))
             "bt_pair" -> publishBt()
+            "set_gemini_key" -> { cfg = cfg.copy(geminiKey = data.optString("value").trim()); cfg.save(ctx) }
             // A second phone used as Dad's remote ("Dad" screen in the son's app)
             "talk_start" -> talkPressed()
             "voice" -> voiceCommand(data.optString("context").ifEmpty { null }, data.optString("text"))

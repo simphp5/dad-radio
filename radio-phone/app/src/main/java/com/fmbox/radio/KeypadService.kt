@@ -22,7 +22,7 @@ class KeypadService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private var holdKey: String? = null
     private var holding = false
-    private val holdRun = Runnable { holding = true; RadioService.box?.talkPressedPhone() }
+    private val holdRun = Runnable { holding = true; RadioService.box?.talkPressedPhone(if (holdKey == "youtube") "yt" else "tv") }
 
     private fun action(code: Int): String? = when (code) {
         KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "prev"
@@ -33,6 +33,8 @@ class KeypadService : AccessibilityService() {
         KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_NUMPAD_3, KeyEvent.KEYCODE_NUMPAD_ADD, KeyEvent.KEYCODE_PLUS -> "vol_up"
         KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "power"
         KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> "what_time"
+        KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_HEADSETHOOK -> "call"
+        KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> "messages"
         else -> null
     }
 

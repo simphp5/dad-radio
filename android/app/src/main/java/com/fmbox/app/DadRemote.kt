@@ -98,6 +98,10 @@ fun DadRemoteScreen(box: FmBoxClient, ctx: Context, run: (suspend () -> Unit) ->
             BigKey("Power", Color(0xFF222222), Modifier.weight(1f)) { run { box.command("power") } }
             BigKey("What's on?", Color(0xFF2E7D32), Modifier.weight(1f)) { run { box.command("what_time") } }
         }
+        Row(Modifier.fillMaxWidth().weight(0.8f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigKey("Call\nanswer / cut", Color(0xFF16A085), Modifier.weight(1f)) { run { box.command("call") } }
+            BigKey("Bank\nmessages", Color(0xFF8E44AD), Modifier.weight(1f)) { run { box.command("messages") } }
+        }
     }
 }
 
