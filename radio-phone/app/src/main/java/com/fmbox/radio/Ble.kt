@@ -180,7 +180,12 @@ class HandRemote(ctx: Context, private val box: Box) {
                     if (System.currentTimeMillis() - holdAt < 700) box.talkCancelledPhone()
                     else box.talkReleasedPhone(if (name == "youtube") "yt" else "tv")
                 }
-                LONG -> when (name) { "power" -> box.handle("power", false); "call" -> box.handle("call_decline") }
+                LONG -> when (name) {
+                    "power" -> box.handle("power", false)
+                    "call" -> box.handle("call_decline")
+                    "next" -> box.handle("save")       // hold NEXT 1.5 s: save the YouTube video playing now
+                    "prev" -> box.handle("saved")      // hold PREV 1.5 s: play the saved videos
+                }
             }
         }
     }

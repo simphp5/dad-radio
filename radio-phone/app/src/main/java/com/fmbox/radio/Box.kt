@@ -98,7 +98,7 @@ class Box(private val ctx: Context) {
 
     // ------------------------------------------------------------ lists
     private fun items(mode: String = state.mode): List<Any> = when (mode) {
-        "fm" -> stations; "tv" -> state.tv; else -> state.ytResults
+        "fm" -> stations; "tv" -> state.tv; "saved" -> state.saved; else -> state.ytResults
     }
 
     private fun current(): Any? {
@@ -154,6 +154,17 @@ class Box(private val ctx: Context) {
     }
 
     private fun callEnded() { say("அழைப்பு முடிந்தது") }
+
+    /** Hold NEXT: keep the YouTube video playing now in Dad's saved list. */
+    private fun saveCurrent() {
+        val y = current() as? YtItem
+        if (y == null || !state.power) return say("யூடியூப் வீடியோ ஓடும்போது மட்டும் சேமிக்க முடியும்")
+        if (state.saved.any { it.url == y.url }) return say("இது ஏற்கனவே சேமிக்கப்பட்டுள்ளது")
+        state.saved.add(0, y)
+        while (state.saved.size > 100) state.saved.removeAt(state.saved.size - 1)
+        save(); publishLists()
+        say("சேமிக்கப்பட்டது. மொத்தம் ${state.saved.size}")
+    }
 
     private fun readBankMessages() {
         say("செய்திகளை பார்க்கிறேன்", resume = false)
@@ -213,7 +224,7 @@ class Box(private val ctx: Context) {
 
     private fun onEnded() {
         if (!state.power) return
-        if (state.mode == "yt" && items().size > 1) step(1) else main.postDelayed({ tune(announce = false) }, 3000)
+        if ((state.mode == "yt" || state.mode == "saved") && items().size > 1) step(1) else main.postDelayed({ tune(announce = false) }, 3000)
     }
 
     private fun onError(e: PlaybackException) {
@@ -273,10 +284,14 @@ class Box(private val ctx: Context) {
             "call" -> if (!calls.button()) say("அழைப்பு எதுவும் இல்லை")
             "call_decline" -> calls.decline()
             "messages" -> readBankMessages()
+            "save" -> saveCurrent()
+            "saved" -> if (s.saved.isEmpty()) say("சேமித்த வீடியோ எதுவும் இல்லை. யூடியூப் ஓடும்போது அடுத்து பட்டனை அழுத்திப் பிடியுங்கள்")
+                       else setMode("saved", 0, "சேமித்தவை, ${s.saved.size}")
+            "unsave" -> (current() as? YtItem)?.let { y -> s.saved.removeAll { it.url == y.url }; save(); publishLists(); say("நீக்கப்பட்டது") }
             "skip", "back" -> step(if (action == "skip") 1 else -1)
             // YouTube / TV buttons: tap to switch to it; tap again to go back to FM
             "youtube_tap" -> when {
-                s.mode == "yt" && s.power -> setMode("fm", prefix = Tamil.SAY.getValue("fm"))
+                (s.mode == "yt" || s.mode == "saved") && s.power -> setMode("fm", prefix = Tamil.SAY.getValue("fm"))
                 s.ytResults.isNotEmpty() -> setMode("yt", prefix = Tamil.SAY.getValue("yt"))
                 else -> say(Tamil.SAY.getValue("hold_to_speak"))
             }
@@ -452,7 +467,8 @@ class Box(private val ctx: Context) {
         pub("stations", JSONArray(stations.map { it.name }), retain = true)
         pub("lists", JSONObject().put("fm", JSONArray(stations.map { it.name }))
             .put("tv", JSONArray(state.tv.map { State.tvJson(it) }))
-            .put("yt", JSONArray(state.ytResults.map { it.title })).put("yt_query", state.ytQuery), retain = true)
+            .put("yt", JSONArray(state.ytResults.map { it.title })).put("yt_query", state.ytQuery)
+            .put("saved", JSONArray(state.saved.map { it.title })), retain = true)
     }
 
     @SuppressLint("MissingPermission")

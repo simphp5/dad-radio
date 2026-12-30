@@ -176,6 +176,8 @@ object Tamil {
         if (has(t, listOf("நேரம்", "மணி என்ன", "மணி எவ்வளவு", "டைம்", "time"))) return Act.Cmd("time")
         if (has(t, listOf("நிறுத்து", "நிறுத்திடு", "ஆஃப்", "ஆப் பண்ணு", "stop"))) return Act.Cmd("off")
         if (has(t, listOf("என்ன ஓடுது", "என்ன பாட்டு", "என்ன நிகழ்ச்சி", "எது ஓடுது"))) return Act.Cmd("what")
+        if (has(t, listOf("சேமித்த", "சேவ் பண்ணது")) && t.length < 25) return Act.Cmd("saved")
+        if (has(t, listOf("சேமி", "சேவ்", "save")) && t.length < 25) return Act.Cmd("save")
         if (has(t, listOf("அடுத்த", "next")) && t.length < 25) return Act.Cmd("next")
         if (has(t, listOf("முந்தைய", "பின்னால", "previous")) && t.length < 25) return Act.Cmd("prev")
 
