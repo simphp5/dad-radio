@@ -51,7 +51,7 @@ class Box(private val ctx: Context) {
         private set
     private val history = ArrayDeque<JSONObject>()
 
-    val speech = Speech(ctx) { cfg.googleKey }
+    val speech = Speech(ctx, { cfg.googleKey }, { cfg.geminiKey })
     private val audio = ctx.getSystemService(AudioManager::class.java)
     private val player = ExoPlayer.Builder(ctx).build().apply {
         setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
