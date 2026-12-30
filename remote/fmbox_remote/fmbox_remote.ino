@@ -42,6 +42,7 @@ enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
 const uint32_t HOLD_MS = 400, LONG_MS = 5000, SAVE_MS = 1500, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
 const bool REMOTE_MIC = true;        // false for the plain XIAO ESP32S3, which has no mic
+const bool ADDED_MIC = false;        // true: plain XIAO ESP32S3 + a PDM mic module: CLK to D6, DAT to D7, SEL and GND to GND, 3V to 3V3
 
 I2SClass i2s;
 BLECharacteristic *btnChar, *audioChar;
@@ -142,7 +143,8 @@ void setup() {
   }
 
   if (REMOTE_MIC) {
-    i2s.setPinsPdmRx(42, 41);                                 // Sense board PDM mic
+    if (ADDED_MIC) i2s.setPinsPdmRx(43, 44);                  // clock D6, data D7
+    else i2s.setPinsPdmRx(42, 41);                            // the Sense board's own mic
     i2s.begin(I2S_MODE_PDM_RX, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
   }
 
