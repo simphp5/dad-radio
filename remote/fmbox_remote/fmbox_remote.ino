@@ -1,7 +1,9 @@
 /*
-  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 9 buttons + 3 AA alkaline cells)
+  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 10 buttons + 3 AA alkaline cells)
 
   - 9 buttons, each between a pin and GND (internal pull-ups).
+  - 10th button, TODAY (time, dates, festival, weather): no free pin can wake the board, so it pulls PREV and NEXT low together
+    through two 1N5819 diodes (stripes to the button), its other leg to GND. PREV + NEXT low at once = TODAY.
   - Hold YOUTUBE or TV: Dad speaks to the radio phone's own mic (it sits near him). The remote only sends hold start/end,
     so the plain XIAO ESP32S3 also works. The Sense board's mic and camera are for later use: the mic is off (REMOTE_MIC),
     and the camera has no code yet. Keep the camera unplugged until then, it drains the cells in deep sleep (Seeed: 3 mA).
@@ -18,7 +20,7 @@
     Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
     Buttons  6e400002-...  notify 2 bytes [event, button]
              event: 1 = tap, 2 = hold start (voice starts), 3 = hold end (voice ends), 4 = long press (5 s: power, call; 1.5 s: prev, next)
-             button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power, 7 call, 8 messages
+             button: 0 prev, 1 next, 2 youtube, 3 tv, 4 vol-, 5 vol+, 6 power, 7 call, 8 messages, 9 today
     Audio    6e400003-...  notify mu-law bytes, 16 kHz mono, only between hold start and hold end, only if REMOTE_MIC
 */
 #include <BLEDevice.h>
@@ -34,7 +36,7 @@
 // XIAO pins D0..D5, D8, D9, D10 (GPIO 1-9, all can wake from deep sleep)
 const int NB = 9;
 const int PINS[NB] = {1, 2, 3, 4, 5, 6, 7, 8, 9};   // prev, next, youtube, tv, vol-, vol+, power, call, messages
-enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG };
+enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG, B_TODAY };
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
 const uint32_t HOLD_MS = 400, LONG_MS = 5000, SAVE_MS = 1500, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
@@ -46,6 +48,7 @@ BLE2902 *btnCccd, *audioCccd;
 volatile bool connected = false;
 uint32_t lastActivity = 0;
 
+bool todayDown = false;              // PREV and NEXT are both low (or were, and are not both released yet)
 struct Btn { bool down; uint32_t since; bool holdSent; uint32_t lastRepeat; } btn[NB];
 
 // events not delivered yet (e.g. the press that woke the remote), sent in order once the box is listening
@@ -158,6 +161,13 @@ void setup() {
   BLEDevice::startAdvertising();
   lastActivity = millis();
 
+  // TODAY pulls PREV and NEXT low together
+  const uint64_t both = 1ULL << PINS[B_PREV] | 1ULL << PINS[B_NEXT];
+  if ((woke & both) == both) {
+    woke &= ~both;
+    todayDown = true;
+    sendEvent(EV_TAP, B_TODAY);
+  }
   // The press that woke the remote: if it is already over, send it as a tap. If still held, count it from the wake-up.
   for (int i = 0; i < NB; i++) {
     if (!(woke >> PINS[i] & 1)) continue;
@@ -169,7 +179,16 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
+  bool prev = digitalRead(PINS[B_PREV]) == LOW, next = digitalRead(PINS[B_NEXT]) == LOW;
+  if (prev && next && !todayDown) {                           // TODAY: acts at once, and is not a PREV or NEXT press
+    todayDown = true;
+    btn[B_PREV].down = btn[B_NEXT].down = false;
+    sendEvent(EV_TAP, B_TODAY);
+  } else if (!prev && !next) todayDown = false;
+  if (todayDown) lastActivity = now;
+
   for (int i = 0; i < NB; i++) {
+    if (todayDown && (i == B_PREV || i == B_NEXT)) continue;
     bool d = digitalRead(PINS[i]) == LOW;
     Btn &b = btn[i];
     if (d && !b.down) {                                       // pressed
