@@ -1,14 +1,14 @@
 /*
-  FM Box handheld remote  (Seeed XIAO ESP32S3 Sense + 10 buttons + 3 AA alkaline cells)
+  FM Box handheld remote  (Seeed XIAO ESP32S3 + PDM mic module + 10 buttons + 3 AA alkaline cells)
 
   - 9 buttons, each between a pin and GND (internal pull-ups).
   - 10th button, TODAY (time, dates, festival, weather): no free pin can wake the board, so it pulls PREV and NEXT low together
     through two 1N5819 diodes (stripes to the button), its other leg to GND. PREV + NEXT low at once = TODAY.
-  - Hold YOUTUBE or TV: Dad waits for the radio's beep, then speaks to the remote. The Sense board's own mic sends his voice
-    to the radio (REMOTE_MIC). It cannot carry phone calls: this board has only Bluetooth LE, and Android gives call sound
-    only to classic Bluetooth headsets.
-  - The camera is for later use and has no code yet. Keep it unplugged until then, it drains the cells in deep sleep (Seeed: 3 mA).
-    Leave the microSD slot empty: it shares D8, D9 and D10 with POWER, CALL and MSG.
+  - Hold YOUTUBE or TV: Dad waits for the radio's beep, then speaks to the remote. The mic module (Adafruit 3492) sends his voice
+    to the radio: 3V to 3V3, GND and SEL to GND, CLK to D6, DAT to D7. It cannot carry phone calls: this board has only
+    Bluetooth LE, and Android gives call sound only to classic Bluetooth headsets.
+  - With the XIAO ESP32S3 Sense board instead, set ADDED_MIC to false: it has its own mic. Unplug its camera (3 mA in deep sleep,
+    says Seeed) and leave its microSD slot empty (it shares D8, D9 and D10 with POWER, CALL and MSG).
   - Hold NEXT 1.5 s = save the YouTube video that is playing. Hold PREV 1.5 s = play the saved videos.
   - CALL: tap = answer (loudspeaker) or cut; hold 5 s while ringing = decline.  MSG: today's bank messages.
   - After 1 minute without a press it deep-sleeps to save the cells; any button wakes it. The press that woke it
@@ -41,8 +41,8 @@ enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG, B_TODAY }
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
 const uint32_t HOLD_MS = 400, LONG_MS = 5000, SAVE_MS = 1500, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
-const bool REMOTE_MIC = true;        // false for the plain XIAO ESP32S3, which has no mic
-const bool ADDED_MIC = false;        // true: plain XIAO ESP32S3 + a PDM mic module: CLK to D6, DAT to D7, SEL and GND to GND, 3V to 3V3
+const bool REMOTE_MIC = true;        // false: no mic on the remote
+const bool ADDED_MIC = true;         // PDM mic module on D6 and D7; false: the Sense board's own mic
 
 I2SClass i2s;
 BLECharacteristic *btnChar, *audioChar;

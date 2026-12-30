@@ -100,9 +100,9 @@ Then put the VPS address in `mqtt.host` on the box and in the app.
 Station list source: https://github.com/codito/akashvani (stations.json, refreshed daily).
 
 ## Hand remote (optional, remote/)
-Seeed XIAO ESP32S3 Sense + 10 buttons (9 to D0–D5 and D8–D10, other leg to GND; the 10th, TODAY, to D0 and D1 through two 1N5819, stripes to the button, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
-(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The Sense board's mic carries Dad's voice while he holds YOUTUBE or TV
-(`REMOTE_MIC = true`); it cannot carry phone calls, because the board has only Bluetooth LE. Keep the Sense camera unplugged until it is used (it drains the cells) and the microSD slot empty (it shares D8-D10).
+Seeed XIAO ESP32S3 + PDM mic module (Adafruit 3492: 3V to 3V3, GND and SEL to GND, CLK to D6, DAT to D7) + 10 buttons (9 to D0–D5 and D8–D10, other leg to GND; the 10th, TODAY, to D0 and D1 through two 1N5819, stripes to the button, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
+(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The mic carries Dad's voice while he holds YOUTUBE or TV;
+it cannot carry phone calls, because the board has only Bluetooth LE. The XIAO ESP32S3 Sense also works with its own mic: set `ADDED_MIC = false`, unplug its camera and leave the microSD slot empty.
 Hold next 1.5 s = save the YouTube video, hold prev 1.5 s = play the saved ones (Redmi 9 radio).
 Arduino IDE: install "esp32 by Espressif" 3.x, board XIAO_ESP32S3, PSRAM "OPI PSRAM", open
 `remote/fmbox_remote/fmbox_remote.ino`, upload. The box finds "FMBox-Remote" by itself (device/remote_ble.py).
