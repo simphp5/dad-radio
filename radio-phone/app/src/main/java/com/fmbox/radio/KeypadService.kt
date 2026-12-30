@@ -24,6 +24,10 @@ class KeypadService : AccessibilityService() {
     private var holding = false
     private val holdRun = Runnable { holding = true; RadioService.box?.talkPressedPhone(if (holdKey == "youtube") "yt" else "tv") }
 
+    private var longKey: String? = null
+    private var longFired = false
+    private val longRun = Runnable { longFired = true; RadioService.box?.handle(if (longKey == "next") "save" else "saved") }
+
     private fun action(code: Int): String? = when (code) {
         KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "prev"
         KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_NUMPAD_6, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
@@ -35,6 +39,8 @@ class KeypadService : AccessibilityService() {
         KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> "what_time"
         KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_HEADSETHOOK -> "call"
         KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> "messages"
+        KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> "save"
+        KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_NUMPAD_ENTER -> "saved"
         else -> null
     }
 
@@ -49,6 +55,17 @@ class KeypadService : AccessibilityService() {
                     main.removeCallbacks(holdRun)
                     if (holding) box.talkReleasedPhone(if (a == "youtube") "yt" else "tv") else box.handle(a + "_tap")
                     holdKey = null; holding = false
+                }
+            }
+            // Prev/Next: tap = previous/next; hold 1.5 s = Next saves the YouTube video, Prev plays the saved ones
+            "prev", "next" -> {
+                if (down && e.repeatCount == 0) {
+                    longKey = a; longFired = false
+                    main.postDelayed(longRun, 1500)
+                } else if (!down && longKey == a) {
+                    main.removeCallbacks(longRun)
+                    if (!longFired) box.handle(a)
+                    longKey = null
                 }
             }
             "vol_up", "vol_down" -> if (down && (e.repeatCount == 0 || e.repeatCount % 3 == 0)) box.handle(a)

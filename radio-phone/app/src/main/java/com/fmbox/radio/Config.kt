@@ -44,9 +44,10 @@ class State {
     var states = mutableListOf("TAMIL NADU", "PUDUCHERRY")
     var tv: MutableList<TvChannel> = Tamil.DEFAULT_TV.toMutableList()
     var mode = "fm"
-    val index = mutableMapOf("fm" to 0, "tv" to 0, "yt" to 0)
+    val index = mutableMapOf("fm" to 0, "tv" to 0, "yt" to 0, "saved" to 0)
     var ytResults = mutableListOf<YtItem>()
     var ytQuery = ""
+    var saved = mutableListOf<YtItem>()             // Dad's saved YouTube videos
     var volume = 70
     var muted = false
     var power = true
@@ -57,6 +58,7 @@ class State {
         .put("mode", mode)
         .put("index", JSONObject(index as Map<*, *>))
         .put("yt_results", JSONArray(ytResults.map { JSONObject().put("title", it.title).put("url", it.url) }))
+        .put("saved", JSONArray(saved.map { JSONObject().put("title", it.title).put("url", it.url) }))
         .put("yt_query", ytQuery).put("volume", volume).put("muted", muted).put("power", power)
 
     companion object {
@@ -71,9 +73,12 @@ class State {
             j.optJSONArray("states")?.let { a -> states = (0 until a.length()).map { a.getString(it) }.toMutableList() }
             j.optJSONArray("tv")?.let { a -> tv = (0 until a.length()).map { tvFrom(a.getJSONObject(it)) }.toMutableList() }
             mode = j.optString("mode", "fm")
-            j.optJSONObject("index")?.let { o -> for (k in listOf("fm", "tv", "yt")) index[k] = o.optInt(k, 0) }
+            j.optJSONObject("index")?.let { o -> for (k in listOf("fm", "tv", "yt", "saved")) index[k] = o.optInt(k, 0) }
             j.optJSONArray("yt_results")?.let { a ->
                 ytResults = (0 until a.length()).map { a.getJSONObject(it).let { o -> YtItem(o.getString("title"), o.getString("url")) } }.toMutableList()
+            }
+            j.optJSONArray("saved")?.let { a ->
+                saved = (0 until a.length()).map { a.getJSONObject(it).let { o -> YtItem(o.getString("title"), o.getString("url")) } }.toMutableList()
             }
             ytQuery = j.optString("yt_query")
             volume = j.optInt("volume", 70)
