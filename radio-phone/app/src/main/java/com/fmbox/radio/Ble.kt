@@ -24,7 +24,7 @@ import java.util.UUID
  * Bluetooth LE links, both made by our own small ESP32 boards:
  *  - "FMBox-Remote": Dad's hand remote (remote/fmbox_remote). Buttons + voice audio.
  *  - "FMBox-Charger": the charging switch (charger/fmbox_charger). Turns the USB charging on/off.
- * Each link reconnects by itself (the remote sleeps after 5 minutes; a key press wakes it).
+ * Each link reconnects by itself (the remote sleeps after 1 minute; a key press wakes it).
  */
 @SuppressLint("MissingPermission")
 class BleLink(
@@ -147,7 +147,7 @@ class BleLink(
     }
 }
 
-/** Dad's hand remote: 7 buttons and a mic. Same protocol as remote/fmbox_remote.ino. */
+/** Dad's hand remote: 9 buttons. Same protocol as remote/fmbox_remote.ino. */
 class HandRemote(ctx: Context, private val box: Box) {
     private val audio = ByteArrayOutputStream()
     private var collecting = false

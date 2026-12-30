@@ -100,14 +100,17 @@ Then put the VPS address in `mqtt.host` on the box and in the app.
 Station list source: https://github.com/codito/akashvani (stations.json, refreshed daily).
 
 ## Hand remote (optional, remote/)
-Seeed XIAO ESP32S3 Sense + 7 buttons (to D0–D5 and D8, other leg to GND) + 400 mAh LiPo on the battery pads.
+Seeed XIAO ESP32S3 + PDM mic module (Adafruit 3492: 3V to 3V3, GND and SEL to GND, CLK to D6, DAT to D7) + 10 buttons (9 to D0–D5 and D8–D10, other leg to GND; the 10th, TODAY, to D0 and D1 through two 1N5819, stripes to the button, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
+(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The mic carries Dad's voice while he holds YOUTUBE or TV;
+it cannot carry phone calls, because the board has only Bluetooth LE. The XIAO ESP32S3 Sense also works with its own mic: set `ADDED_MIC = false`, unplug its camera and leave the microSD slot empty.
+Hold next 1.5 s = save the YouTube video, hold prev 1.5 s = play the saved ones (Redmi 9 radio).
 Arduino IDE: install "esp32 by Espressif" 3.x, board XIAO_ESP32S3, PSRAM "OPI PSRAM", open
 `remote/fmbox_remote/fmbox_remote.ino`, upload. The box finds "FMBox-Remote" by itself (device/remote_ble.py).
-Button order: D0 prev, D1 next, D2 YouTube, D3 TV, D4 vol-, D5 vol+, D8 power.
+Button order: D0 prev, D1 next, D2 YouTube, D3 TV, D4 vol-, D5 vol+, D8 power, D9 call, D10 messages, D0+D1 today (the last three work with the Redmi 9 radio only).
 
 ## Power
 The box has no battery. It runs from the wall with the official Raspberry Pi 27 W USB-C adapter (5 V 5 A).
 When power comes on it starts by itself, says hello in Tamil and plays the last station.
 After a power cut it simply starts again when power returns. Use a good A2 class microSD card,
 because sudden power cuts are hard on cheap cards.
-The hand remote keeps its own small 400 mAh battery and charges from any USB-C phone charger.
+The hand remote runs on 3 AA alkaline cells.
