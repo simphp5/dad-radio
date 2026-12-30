@@ -4,9 +4,10 @@
   - 9 buttons, each between a pin and GND (internal pull-ups).
   - 10th button, TODAY (time, dates, festival, weather): no free pin can wake the board, so it pulls PREV and NEXT low together
     through two 1N5819 diodes (stripes to the button), its other leg to GND. PREV + NEXT low at once = TODAY.
-  - Hold YOUTUBE or TV: Dad speaks to the radio phone's own mic (it sits near him). The remote only sends hold start/end,
-    so the plain XIAO ESP32S3 also works. The Sense board's mic and camera are for later use: the mic is off (REMOTE_MIC),
-    and the camera has no code yet. Keep the camera unplugged until then, it drains the cells in deep sleep (Seeed: 3 mA).
+  - Hold YOUTUBE or TV: Dad waits for the radio's beep, then speaks to the remote. The Sense board's own mic sends his voice
+    to the radio (REMOTE_MIC). It cannot carry phone calls: this board has only Bluetooth LE, and Android gives call sound
+    only to classic Bluetooth headsets.
+  - The camera is for later use and has no code yet. Keep it unplugged until then, it drains the cells in deep sleep (Seeed: 3 mA).
     Leave the microSD slot empty: it shares D8, D9 and D10 with POWER, CALL and MSG.
   - Hold NEXT 1.5 s = save the YouTube video that is playing. Hold PREV 1.5 s = play the saved videos.
   - CALL: tap = answer (loudspeaker) or cut; hold 5 s while ringing = decline.  MSG: today's bank messages.
@@ -40,7 +41,7 @@ enum { B_PREV, B_NEXT, B_YT, B_TV, B_VDN, B_VUP, B_PWR, B_CALL, B_MSG, B_TODAY }
 enum { EV_TAP = 1, EV_HOLD_START = 2, EV_HOLD_END = 3, EV_LONG = 4 };
 
 const uint32_t HOLD_MS = 400, LONG_MS = 5000, SAVE_MS = 1500, REPEAT_MS = 300, SLEEP_AFTER_MS = 60UL * 1000;
-const bool REMOTE_MIC = false;       // true only with the Sense board and the Raspberry Pi box
+const bool REMOTE_MIC = true;        // false for the plain XIAO ESP32S3, which has no mic
 
 I2SClass i2s;
 BLECharacteristic *btnChar, *audioChar;

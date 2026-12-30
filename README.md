@@ -101,8 +101,8 @@ Station list source: https://github.com/codito/akashvani (stations.json, refresh
 
 ## Hand remote (optional, remote/)
 Seeed XIAO ESP32S3 Sense + 10 buttons (9 to D0–D5 and D8–D10, other leg to GND; the 10th, TODAY, to D0 and D1 through two 1N5819, stripes to the button, other leg to GND) + 3 AA alkaline cells: plus through a 1N5819 diode
-(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The Pi box needs the Sense board (mic) and `REMOTE_MIC = true`;
-the Redmi 9 radio uses its own mic. Keep the Sense camera unplugged until it is used (it drains the cells) and the microSD slot empty (it shares D8-D10).
+(stripe to the board) to the 5V pin, minus to GND, never the BAT pads. The Sense board's mic carries Dad's voice while he holds YOUTUBE or TV
+(`REMOTE_MIC = true`); it cannot carry phone calls, because the board has only Bluetooth LE. Keep the Sense camera unplugged until it is used (it drains the cells) and the microSD slot empty (it shares D8-D10).
 Hold next 1.5 s = save the YouTube video, hold prev 1.5 s = play the saved ones (Redmi 9 radio).
 Arduino IDE: install "esp32 by Espressif" 3.x, board XIAO_ESP32S3, PSRAM "OPI PSRAM", open
 `remote/fmbox_remote/fmbox_remote.ino`, upload. The box finds "FMBox-Remote" by itself (device/remote_ble.py).
