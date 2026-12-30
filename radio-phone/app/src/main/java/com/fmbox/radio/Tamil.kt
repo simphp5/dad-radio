@@ -173,6 +173,7 @@ object Tamil {
         val sound = has(t, listOf("சத்த", "சவுண்ட்", "வால்யூம்", "ஒலி", "volume", "sound"))
         if (sound && has(t, listOf("கூட்டு", "அதிக", "ஏத்து", "ஏற்று", "பெருசு", "பெரிசு"))) return Act.Cmd("vol_up")
         if (sound && has(t, listOf("குறை", "கம்மி", "இறக்கு", "சின்ன"))) return Act.Cmd("vol_down")
+        if (has(t, listOf("இன்று என்ன", "இன்னைக்கு என்ன", "இன்றைய சிறப்பு", "வானிலை", "பஞ்சாங்கம்"))) return Act.Cmd("today")
         if (has(t, listOf("நேரம்", "மணி என்ன", "மணி எவ்வளவு", "டைம்", "time"))) return Act.Cmd("time")
         if (has(t, listOf("நிறுத்து", "நிறுத்திடு", "ஆஃப்", "ஆப் பண்ணு", "stop"))) return Act.Cmd("off")
         if (has(t, listOf("என்ன ஓடுது", "என்ன பாட்டு", "என்ன நிகழ்ச்சி", "எது ஓடுது"))) return Act.Cmd("what")

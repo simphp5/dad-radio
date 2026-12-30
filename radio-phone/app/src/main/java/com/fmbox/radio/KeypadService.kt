@@ -39,6 +39,7 @@ class KeypadService : AccessibilityService() {
         KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> "what_time"
         KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_HEADSETHOOK -> "call"
         KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> "messages"
+        KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_NUMPAD_DOT -> "today"
         KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> "save"
         KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_NUMPAD_ENTER -> "saved"
         else -> null

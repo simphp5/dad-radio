@@ -284,6 +284,7 @@ class Box(private val ctx: Context) {
             "call" -> if (!calls.button()) say("அழைப்பு எதுவும் இல்லை")
             "call_decline" -> calls.decline()
             "messages" -> readBankMessages()
+            "today" -> scope.launch { say(withContext(Dispatchers.IO) { Today.spoken(ctx, cfg.dadTown.trim()) }) }
             "save" -> saveCurrent()
             "saved" -> if (s.saved.isEmpty()) say("சேமித்த வீடியோ எதுவும் இல்லை. யூடியூப் ஓடும்போது அடுத்து பட்டனை அழுத்திப் பிடியுங்கள்")
                        else setMode("saved", 0, "சேமித்தவை, ${s.saved.size}")
@@ -534,6 +535,7 @@ class Box(private val ctx: Context) {
                 pub("wifi", JSONObject().put("added", data.optString("ssid", "Wi-Fi")).put("ok", false)
                     .put("msg", "On the phone radio, set Wi-Fi in the phone's own Settings. The Jio SIM works as backup by itself."))
             "bt_pair" -> publishBt()
+            "set_town" -> { cfg = cfg.copy(dadTown = data.optString("value").trim()); cfg.save(ctx) }
             "set_gemini_key" -> { cfg = cfg.copy(geminiKey = data.optString("value").trim()); cfg.save(ctx) }
             // A second phone used as Dad's remote ("Dad" screen in the son's app)
             "talk_start" -> talkPressed()

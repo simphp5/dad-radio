@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
             OutlinedTextField(c.mqttUser, { c = c.copy(mqttUser = it.trim()) }, label = { Text("MQTT user") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(c.mqttPass, { c = c.copy(mqttPass = it) }, label = { Text("MQTT password") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(c.googleKey, { c = c.copy(googleKey = it.trim()) }, label = { Text("Google Cloud key (for remote voice, optional)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(c.dadTown, { c = c.copy(dadTown = it) }, label = { Text("Dad's town (for the weather), e.g. Tirunelveli") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(c.geminiKey, { c = c.copy(geminiKey = it.trim()) }, label = { Text("Gemini key (free, aistudio.google.com): Tamil intro before each video") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(c.chargeLow.toString(), { c = c.copy(chargeLow = it.toIntOrNull() ?: 30) }, label = { Text("Charge ON at %") }, modifier = Modifier.weight(1f))

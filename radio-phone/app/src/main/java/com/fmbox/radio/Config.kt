@@ -14,6 +14,7 @@ data class Config(
     val mqttTls: Boolean = true,
     val googleKey: String = "",          // optional Google Cloud key: better Tamil speech recognition
     val geminiKey: String = "",          // optional free Gemini key (aistudio.google.com): Tamil intro before each video
+    val dadTown: String = "",            // Dad's town, for the weather on the TODAY button
     val chargeLow: Int = 30,             // start charging at or below this %
     val chargeHigh: Int = 80,            // stop charging at or above this %
 ) {
@@ -24,6 +25,7 @@ data class Config(
                 deviceId = p.getString("deviceId", "fmbox1")!!, mqttHost = p.getString("mqttHost", "")!!, mqttPort = p.getInt("mqttPort", 8883),
                 mqttUser = p.getString("mqttUser", "")!!, mqttPass = p.getString("mqttPass", "")!!, mqttTls = p.getBoolean("mqttTls", true),
                 googleKey = p.getString("googleKey", "")!!, geminiKey = p.getString("geminiKey", "")!!,
+                dadTown = p.getString("dadTown", "")!!,
                 chargeLow = p.getInt("chargeLow", 30), chargeHigh = p.getInt("chargeHigh", 80),
             )
         }
@@ -34,7 +36,7 @@ data class Config(
             .putString("deviceId", deviceId).putString("mqttHost", mqttHost).putInt("mqttPort", mqttPort)
             .putString("mqttUser", mqttUser).putString("mqttPass", mqttPass).putBoolean("mqttTls", mqttTls)
             .putString("googleKey", googleKey).putInt("chargeLow", chargeLow).putInt("chargeHigh", chargeHigh)
-            .putString("geminiKey", geminiKey)
+            .putString("geminiKey", geminiKey).putString("dadTown", dadTown)
             .apply()
     }
 }
