@@ -59,6 +59,21 @@ class MainActivity : Activity() {
         col.addView(auto)
         speakerButton = button("") { chooseSpeaker() }.also(col::addView)
 
+        col.addView(text("Charging reminder", 20f).apply { setPadding(0, pad, 0, 0) })
+        @SuppressLint("UseSwitchCompatOrMaterialCode")
+        val reminder = Switch(this).apply {
+            text = "Speak: connect the charger below ${ChargeReminder.LOW}%, remove it above ${ChargeReminder.HIGH}%"
+            textSize = 18f
+            setPadding(0, pad / 2, 0, pad / 2)
+            isChecked = prefs.chargeReminder
+            setOnCheckedChangeListener { _, on ->
+                prefs.chargeReminder = on
+                if (on) BatteryService.start(this@MainActivity) else BatteryService.stop(this@MainActivity)
+            }
+        }
+        col.addView(reminder)
+        col.addView(button("Test the voice") { Speaker.say(this, ChargeReminder.Say.CONNECT, 29) })
+
         col.addView(text("Do these once", 20f).apply { setPadding(0, pad, 0, 0) })
         allowButton = button("") { askPermissions() }.also(col::addView)
         batteryButton = button("") { askBattery() }.also(col::addView)
@@ -67,6 +82,7 @@ class MainActivity : Activity() {
 
         setContentView(ScrollView(this).apply { addView(col) })
         if (!allowed()) askPermissions()
+        BatteryService.start(this)
     }
 
     override fun onResume() { super.onResume(); main.post(tick) }

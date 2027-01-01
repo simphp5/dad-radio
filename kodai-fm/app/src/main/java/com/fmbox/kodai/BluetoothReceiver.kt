@@ -35,6 +35,8 @@ class BluetoothReceiver : BroadcastReceiver() {
     @SuppressLint("MissingPermission")
     private fun maybeSpeaker(dev: BluetoothDevice): Boolean = runCatching {
         val c = dev.bluetoothClass?.majorDeviceClass
+        // Small gadgets (bands, tags) use Bluetooth LE and often do not say what they are.
+        if (dev.type == BluetoothDevice.DEVICE_TYPE_LE && c != BluetoothClass.Device.Major.AUDIO_VIDEO) return@runCatching false
         c == null || c == BluetoothClass.Device.Major.AUDIO_VIDEO || c == BluetoothClass.Device.Major.UNCATEGORIZED
     }.getOrDefault(true)
 

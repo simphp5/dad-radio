@@ -19,6 +19,11 @@ class Prefs(ctx: Context) {
         get() = p.getString("url", null) ?: DEFAULT_URL
         set(v) = p.edit().putString("url", v).apply()
 
+    /** Spoken reminder to connect or remove the charger. */
+    var chargeReminder: Boolean
+        get() = p.getBoolean("reminder", true)
+        set(v) = p.edit().putBoolean("reminder", v).apply()
+
     companion object {
         const val DEFAULT_URL = "https://radio.wavespb.com/live/eef8fc0421c2cc48/eef8fc0421c2cc48.m3u8"
         /** Refreshed daily; used to find the new address if Akashvani changes it. */

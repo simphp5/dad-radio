@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothProfile
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.BatteryManager
+import android.speech.tts.TextToSpeech
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -17,8 +19,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.AudioDeviceInfoBuilder
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBluetoothDevice
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowTextToSpeech
 import org.robolectric.util.ReflectionHelpers
 import java.util.concurrent.TimeUnit
 
@@ -104,5 +108,52 @@ class KodaiTest {
         val list = """[{"name":"FM Gold Chennai","stream_url":"https://x/a"},{"name":"Akashvani Kodaikanal","stream_url":"https://x/k"}]"""
         assertEquals("https://x/k", FmService.findStation(list))
         assertNull(FmService.findStation("[]"))
+    }
+
+    @Test fun smallBluetoothGadgetDoesNotStartRadio() {
+        val band = device("00:11:22:33:44:88", BluetoothClass.Device.Major.UNCATEGORIZED)
+        shadowOf(band).setType(BluetoothDevice.DEVICE_TYPE_LE)
+        assertNull(connect(band))
+    }
+
+    @Test fun reminderLimitsAndRepeats() {
+        val r = ChargeReminder()
+        val min = 60_000L
+        assertNull(r.check(30, false, 0))
+        assertEquals(ChargeReminder.Say.CONNECT, r.check(29, false, 0))
+        assertNull(r.check(28, false, 1 * min))
+        assertEquals(ChargeReminder.Say.CONNECT, r.check(28, false, 5 * min))
+        assertEquals(ChargeReminder.Say.CONNECT, r.check(27, false, 10 * min))
+        assertNull(r.check(27, false, 60 * min))                 // three times is enough
+        assertNull(r.check(27, true, 61 * min))                  // charger connected
+        assertNull(r.check(80, true, 90 * min))
+        assertEquals(ChargeReminder.Say.REMOVE, r.check(81, true, 91 * min))
+        assertNull(r.check(81, false, 92 * min))                 // charger removed
+    }
+
+    private fun battery(percent: Int, plugged: Int) = app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
+        .putExtra(BatteryManager.EXTRA_LEVEL, percent).putExtra(BatteryManager.EXTRA_SCALE, 100).putExtra(BatteryManager.EXTRA_PLUGGED, plugged))
+
+    @Test fun speaksWhenBatteryIsLow() {
+        ShadowTextToSpeech.reset()
+        battery(50, 0)
+        val s = Robolectric.buildService(BatteryService::class.java, Intent()).create().startCommand(0, 1)
+        ShadowLooper.idleMainLooper()
+        assertNull(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        battery(29, 0)
+        ShadowLooper.idleMainLooper()
+        val t = Shadow.extract<ShadowTextToSpeech>(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        t.getOnInitListener().onInit(TextToSpeech.SUCCESS)
+        ShadowLooper.idleMainLooper()
+        assertTrue(t.getLastSpokenText().toString(), t.getLastSpokenText().contains("29"))
+        s.destroy()
+    }
+
+    @Test fun restartStartsReminderOnlyWhenTurnedOn() {
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNotNull(shadowOf(app).nextStartedService)
+        Prefs(app).chargeReminder = false
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertNull(shadowOf(app).nextStartedService)
     }
 }

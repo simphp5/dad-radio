@@ -10,6 +10,8 @@ Autostart). Without Autostart, MIUI does not wake the app when Bluetooth connect
 - `FmService` waits until sound really goes to Bluetooth, then plays. It retries when the internet drops, and looks up
   the station's address again in the codito/akashvani list if it stops working.
 - The stream is about 135 MB per hour (measured 1 January 2027; it carries a video track too).
+- Charging reminder (`BatteryService`): speaks in Tamil, "connect the charger" below 30% and "remove the charger" above
+  80%, up to 3 times, 5 minutes apart. On/off in the app. It does not switch charging: a normal Android app cannot.
 - Do not use it on the same phone as Dad's radio (`radio-phone/`): both would play together.
 
 Build: `./gradlew assembleDebug`. Tests: `./gradlew testDebugUnitTest`.
